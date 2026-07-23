@@ -1,39 +1,39 @@
 """
-Come `pca_heatmap_replicates.py`, ma con un vero clustering gerarchico ESATTO (non
-approssimato) dei pixel entro ciascuna regione, invece dell'ordinamento per PC1 o del
-sotto-clustering MiniBatchKMeans.
+Like `pca_heatmap_replicates.py`, but with a true EXACT hierarchical clustering (not
+approximated) of the pixels within each region, instead of ordering by PC1 or the
+MiniBatchKMeans sub-clustering.
 
-Perche' serve una libreria diversa: `scipy.cluster.hierarchy.linkage` chiama sempre
-`pdist()` internamente, qualunque sia il metodo scelto (verificato leggendo il sorgente
-scipy 1.15) — quindi richiede SEMPRE O(n^2) memoria. Per la regione piu' grande di questo
-dataset (64.201 pixel) servirebbero oltre 30 GB solo per la matrice di distanze, ma questa
-macchina ne ha 24 GB totali: non fattibile.
+Why a different library is needed: `scipy.cluster.hierarchy.linkage` always calls `pdist()`
+internally, regardless of the chosen method (verified by reading the scipy 1.15 source) —
+so it ALWAYS requires O(n^2) memory. For the largest region in this dataset (64,201 pixels),
+that would need over 30 GB just for the distance matrix, but this machine has 24 GB total:
+not feasible.
 
-`fastcluster.linkage_vector` (pip install fastcluster) implementa invece un algoritmo che,
-per i metodi Euclideo-riducibili 'single', 'centroid', 'median', 'ward', lavora direttamente
-sui punti grezzi (non su una matrice di distanze precalcolata) e usa O(n*d) memoria invece di
-O(n^2): testato su questi dati, restano poche centinaia di MB anche a 64.201 pixel, contro le
-decine di GB di scipy. Il tempo resta O(n^2) (circa 100s per la regione da 64.201 pixel,
-~4 minuti in totale per le 4 regioni), ma la costante e' piccola (implementazione C++).
+`fastcluster.linkage_vector` (pip install fastcluster) instead implements an algorithm that,
+for the Euclidean-reducible methods 'single', 'centroid', 'median', 'ward', works directly on
+the raw points (not on a precomputed distance matrix) and uses O(n*d) memory instead of
+O(n^2): tested on this data, it stays at a few hundred MB even at 64,201 pixels, versus tens
+of GB with scipy. Time remains O(n^2) (about 100s for the 64,201-pixel region, ~4 minutes
+total for the 4 regions), but the constant is small (C++ implementation).
 
-Nota sul metodo: 'average' (usato in pca_heatmap.py per l'aggregazione per regione) NON ha un
-algoritmo memory-saving equivalente in fastcluster — solo single/centroid/median/ward ce l'hanno.
-Per un clustering ESATTO di tutti i pixel a questa scala, il default e' quindi 'ward'
-(minimizza la varianza intra-cluster, Euclideo come l'auto-scaling gia' usato, standard in
-letteratura omics/spettrometria) e non 'average'. E' un cambio di metodo deliberato rispetto
-alle altre heatmap del progetto, necessario per la fattibilita' computazionale.
+Note on the method: 'average' (used in pca_heatmap.py for per-region aggregation) does NOT
+have an equivalent memory-saving algorithm in fastcluster — only single/centroid/median/ward
+have one. For an EXACT clustering of all pixels at this scale, the default is therefore 'ward'
+(minimizes within-cluster variance, Euclidean like the auto-scaling already used, standard in
+the omics/mass-spectrometry literature) rather than 'average'. This is a deliberate method
+change compared to the project's other heatmaps, required for computational feasibility.
 
-Uso:
+Usage:
     python3 pca_heatmap_replicates_clustered.py                  # ward (default)
-    python3 pca_heatmap_replicates_clustered.py --method single  # altri metodi disponibili
+    python3 pca_heatmap_replicates_clustered.py --method single  # other methods available
     python3 pca_heatmap_replicates_clustered.py --method centroid
     python3 pca_heatmap_replicates_clustered.py --method median
-    python3 pca_heatmap_replicates_clustered.py --config msi_config.json  # su un campione
-                                                                            # diverso (vedi
+    python3 pca_heatmap_replicates_clustered.py --config msi_config.json  # on a different
+                                                                            # sample (see
                                                                             # msi_config.example.json)
 
-Richiede: fastcluster, pandas, numpy, matplotlib, scipy (oltre a pca_msi_analysis.py e
-pca_heatmap_replicates.py nella stessa cartella, di cui riusa le funzioni senza modificarli).
+Requires: fastcluster, pandas, numpy, matplotlib, scipy (in addition to pca_msi_analysis.py and
+pca_heatmap_replicates.py in the same folder, whose functions it reuses without modifying them).
 """
 
 from __future__ import annotations
@@ -64,12 +64,12 @@ def order_by_true_clustering(
         idx = np.flatnonzero(mask)
         x = scaled_df.loc[mask, mz_cols].to_numpy()
 
-        print(f"   {region}: clustering di {len(idx)} pixel (fastcluster, method='{method}')...")
+        print(f"   {region}: clustering {len(idx)} pixels (fastcluster, method='{method}')...")
         t0 = time.time()
         z = fastcluster.linkage_vector(x, method=method, metric="euclidean")
         leaf_order = leaves_list(z)
         order_chunks.append(idx[leaf_order])
-        print(f"      fatto in {time.time() - t0:.1f}s")
+        print(f"      done in {time.time() - t0:.1f}s")
 
     return np.concatenate(order_chunks)
 
@@ -82,8 +82,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument("--method", choices=["ward", "single", "centroid", "median"], default="ward")
     parser.add_argument("--top-loadings", type=str, default="pca_output/tables/pca_loadings_top.csv")
@@ -98,14 +98,14 @@ def main():
         outdir = base_dir / outdir
     (outdir / "figures").mkdir(parents=True, exist_ok=True)
 
-    print("1) Lettura top analiti dal loading PCA (per evidenziazione)...")
+    print("1) Reading top analytes from the PCA loadings (for highlighting)...")
     top_loadings = pd.read_csv(args.top_loadings).head(args.n_top)
     top_mz_set = set(f"{mz:.3f}" for mz in top_loadings["mz"].to_numpy())
 
     cfg = load_run_config(args.config, base_dir)
     region_order = list(cfg["region_files"].keys())
 
-    print("\n2) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("\n2) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -117,12 +117,12 @@ def main():
     scaled_df["Region"] = combined["Region"].values
     scaled_df["Spot"] = combined["Spot"].values
 
-    print(f"\n3) Clustering gerarchico ESATTO entro regione (fastcluster, method='{args.method}')...")
+    print(f"\n3) EXACT hierarchical clustering within region (fastcluster, method='{args.method}')...")
     t_total = time.time()
     order = order_by_true_clustering(scaled_df, mz_cols, args.method, region_order)
-    print(f"   Totale: {time.time() - t_total:.1f}s")
+    print(f"   Total: {time.time() - t_total:.1f}s")
 
-    print("\n4) Generazione heatmap...")
+    print("\n4) Generating heatmap...")
     out_path = outdir / "figures" / f"heatmap_replicates_trueclust_{args.method}.svg"
     plot_replicate_heatmap(
         scaled_df,
@@ -131,13 +131,13 @@ def main():
         region_order,
         top_mz_set,
         args.n_top,
-        f"clustering gerarchico esatto entro regione ({args.method}, fastcluster)",
+        f"exact hierarchical clustering within region ({args.method}, fastcluster)",
         out_path,
         args.dpi,
         args.figwidth,
     )
 
-    print("\nFatto.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

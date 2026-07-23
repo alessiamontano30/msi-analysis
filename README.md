@@ -1,77 +1,76 @@
-# MSI-PCA — pipeline di analisi statistica per dati di imaging di massa (MALDI-MSI)
+# MSI-PCA — statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data
 
-Pipeline Python per confrontare regioni/cluster spaziali in dati di MALDI mass spectrometry
-imaging (esportati da SCiLS Lab): PCA, t-SNE, UMAP, test statistici per-analita con
-correzione FDR, selezione di analiti caratterizzanti per regione e curve ROC — con
-un'interfaccia grafica opzionale (`pipeline_app.py`) che lancia tutta la pipeline senza dover
-usare la riga di comando.
+Python pipeline for comparing spatial regions/clusters in MALDI mass spectrometry imaging data
+(exported from SCiLS Lab): PCA, t-SNE, UMAP, per-analyte statistical testing with FDR
+correction, selection of characterizing analytes per region, and ROC curves — with an optional
+graphical interface (`pipeline_app.py`) that runs the whole pipeline without needing the
+command line.
 
-## Cosa fa
+## What it does
 
-A partire da file CSV di export SCiLS (un file per regione/cluster con l'intensità di molte
-colonne m/z "fini" per pixel, più un file "average" con i picchi nominali reali), la pipeline:
+Starting from SCiLS-exported CSV files (one file per region/cluster with the intensity of many
+"fine" m/z columns per pixel, plus an "average" file with the real nominal peaks), the pipeline:
 
-1. Raggruppa le colonne fini nei picchi nominali reali e costruisce una matrice pixel × m/z,
-   con normalizzazione log2 + auto-scaling.
-2. Esegue PCA con statistica di separazione tra regioni (ANOVA, Tukey HSD, MANOVA).
-3. Offre embedding non lineari complementari (t-SNE, UMAP) con statistiche di qualità
-   dell'embedding (trustworthiness, silhouette) e di separazione tra regioni.
-4. Genera heatmap aggregate e per-pixel (con clustering gerarchico esatto scalabile via
-   `fastcluster` per centinaia di migliaia di pixel).
-5. Testa quali analiti (m/z) differiscono significativamente tra regioni, con correzione FDR
-   (Benjamini-Hochberg) — sia sui pixel grezzi sia su pseudo-repliche (per evitare la
-   pseudo-replicazione dovuta all'autocorrelazione spaziale dei pixel).
-6. Seleziona gli analiti "caratterizzanti" per ciascuna regione (criterio statistico + criterio
-   di entità dell'effetto) e li visualizza in un dot plot, con curve ROC/AUC di supporto.
+1. Groups the fine columns into real nominal peaks and builds a pixel × m/z matrix, with log2 +
+   auto-scaling normalization.
+2. Runs PCA with region-separation statistics (ANOVA, Tukey HSD, MANOVA).
+3. Offers complementary non-linear embeddings (t-SNE, UMAP) with embedding-quality statistics
+   (trustworthiness, silhouette) and region-separation tests.
+4. Generates aggregated and per-pixel heatmaps (with scalable exact hierarchical clustering via
+   `fastcluster` for hundreds of thousands of pixels).
+5. Tests which analytes (m/z) differ significantly between regions, with FDR correction
+   (Benjamini-Hochberg) — both on raw pixels and on pseudo-replicates (to avoid
+   pseudo-replication caused by spatial autocorrelation between pixels).
+6. Selects the "characterizing" analytes for each region (statistical criterion + effect-size
+   criterion) and visualizes them as a dot plot, with supporting ROC/AUC curves.
 
-## Requisiti
+## Requirements
 
-- [conda](https://docs.conda.io/) (Miniconda o Anaconda)
-- I file di export SCiLS del proprio campione (non inclusi in questo repository — vedi
-  "Preparare i dati" sotto)
+- [conda](https://docs.conda.io/) (Miniconda or Anaconda)
+- Your own SCiLS export files (not included in this repository — see "Preparing your data"
+  below)
 
-## Installazione
+## Installation
 
 ```bash
 conda env create -f environment.yml
 conda activate msi-pca
 ```
 
-In alternativa, con un ambiente Python già esistente:
+Alternatively, with an existing Python environment:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Preparare i dati
+## Preparing your data
 
-1. Copia `msi_config.example.json`, rinominalo (es. `msi_config.json`), e mettilo nella
-   cartella principale del progetto (la stessa di questo README, non dentro `script/`).
-2. Nello stesso posto, copia i CSV di regione esportati da SCiLS e il file "average".
-3. Modifica `msi_config.json`:
-   - `region_files`: mappa etichetta di regione (es. `"R1_nome"`) → nome del file CSV di quella
-     regione.
-   - `average_file`: nome del file average.
-   - `mz_gap_da` / `mz_match_tol_da` / `pseudocount`: opzionali, default già ragionevoli.
+1. Copy `msi_config.example.json`, rename it (e.g. `msi_config.json`), and place it in the
+   project's root folder (the same folder as this README, not inside `script/`).
+2. In the same place, copy the region CSV files exported from SCiLS and the "average" file.
+3. Edit `msi_config.json`:
+   - `region_files`: maps a region label (e.g. `"R1_name"`) → the CSV filename for that region.
+   - `average_file`: the average file's name.
+   - `mz_gap_da` / `mz_match_tol_da` / `pseudocount`: optional, sensible defaults already set.
 
-I file dati non vanno mai messi dentro `script/` e non vanno versionati in git (vedi
-`.gitignore`) — restano locali a ciascun utente/campione.
+Data files should never be placed inside `script/` and should never be committed to git (see
+`.gitignore`) — they stay local to each user/sample.
 
-## Uso — interfaccia grafica (consigliato)
+## Usage — graphical interface (recommended)
 
 ```bash
 streamlit run pipeline_app.py
 ```
 
-Si apre una pagina nel browser: seleziona il file di configurazione nella barra laterale,
-spunta gli output che ti servono (le dipendenze tra step vengono risolte in automatico) e premi
-"Esegui". Log in tempo reale, tabelle e grafici scaricabili a fine esecuzione.
+A page opens in your browser: select your configuration file in the sidebar, check the outputs
+you need (dependencies between steps are resolved automatically), and click "Run". Live logs,
+downloadable tables and figures at the end.
 
-## Uso — riga di comando
+## Usage — command line
 
-Gli script sono in `script/` e vanno lanciati con `--config` che punta al proprio file di
-configurazione. Ordine consigliato (i primi 4 producono gli output di base; gli altri sono
-analisi complementari, in gran parte indipendenti tra loro):
+The scripts live in `script/` and are run with `--config` pointing to your configuration file.
+Recommended order (the first four produce the core outputs; the rest are complementary
+analyses, mostly independent of each other):
 
 ```bash
 cd script
@@ -88,22 +87,22 @@ python3 pca_msi_characterizing_analytes.py --basedir .. --config ../msi_config.j
 python3 pca_msi_characterizing_analytes_roc.py --basedir .. --config ../msi_config.json
 ```
 
-`pca_msi_characterizing_analytes.py` e `pca_msi_characterizing_analytes_roc.py` dipendono
-dagli output di `pca_msi_fdr_pseudobulk.py` e `pca_msi_region_markers.py` (letti da CSV, non
-ricalcolati) — vanno rilanciati dopo se cambi i parametri a monte. Ogni script accetta
-`--help` per l'elenco completo delle opzioni.
+`pca_msi_characterizing_analytes.py` and `pca_msi_characterizing_analytes_roc.py` depend on
+the outputs of `pca_msi_fdr_pseudobulk.py` and `pca_msi_region_markers.py` (read from CSV, not
+recomputed) — rerun them afterwards if you change upstream parameters. Every script accepts
+`--help` for the full list of options.
 
-Output: tabelle in `pca_output/tables/`, figure in `pca_output/figures/`.
+Output: tables in `pca_output/tables/`, figures in `pca_output/figures/`.
 
-## Struttura del repository
+## Repository structure
 
 ```
-script/                                    # gli 11 script della pipeline
-pipeline_app.py                            # interfaccia grafica (Streamlit)
-msi_config.example.json                    # template di configurazione da copiare
-environment.yml / requirements.txt         # dipendenze
+script/                                    # the 11 pipeline scripts
+pipeline_app.py                            # graphical interface (Streamlit)
+msi_config.example.json                    # configuration template to copy
+environment.yml / requirements.txt         # dependencies
 ```
 
-## Licenza
+## License
 
-MIT — vedi [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

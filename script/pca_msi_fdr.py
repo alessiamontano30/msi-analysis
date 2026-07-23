@@ -1,34 +1,34 @@
 """
-Test statistico per-analita (per ciascuno dei 45 m/z) tra le regioni, con correzione per
-confronti multipli via False Discovery Rate (Benjamini-Hochberg) -> q-value.
+Per-analyte statistical test (for each of the 45 m/z) between regions, with multiple-testing
+correction via False Discovery Rate (Benjamini-Hochberg) -> q-value.
 
-Perche' serve, in aggiunta a quanto gia' fatto in pca_msi_analysis.py: i loading della PCA
-individuano gli analiti che pesano di piu' sulla separazione tra regioni, ma non sono un test
-d'ipotesi — non danno un p-value per analita. Qui invece si testa ESPLICITAMENTE, per ciascuno
-dei 45 m/z separatamente, se la sua intensita' (scalata) differisce tra le regioni (un test
-omnibus a k gruppi). Fare questo su 45 variabili contemporaneamente pero' gonfia il rischio di
-falsi positivi (multiple testing): con un singolo test a alpha=0.05 ci si aspetta ~2-3 falsi
-positivi su 45 test anche se nessun analita fosse davvero diverso. La correzione FDR
-(Benjamini-Hochberg, via statsmodels) converte i 45 p-value in q-value, che controllano la
-proporzione attesa di falsi positivi tra i risultati dichiarati significativi — standard in
-proteomica/metabolomica per tabelle di "differential abundance".
+Why this is needed, in addition to what's already done in pca_msi_analysis.py: the PCA
+loadings identify the analytes that weigh most on region separation, but they are not a
+hypothesis test — they don't give a p-value per analyte. Here instead each of the 45 m/z is
+tested EXPLICITLY, separately, to see whether its (scaled) intensity differs between regions
+(a k-group omnibus test). Doing this on 45 variables at once, however, inflates the risk of
+false positives (multiple testing): with a single test at alpha=0.05, one would expect ~2-3
+false positives out of 45 tests even if no analyte were truly different. FDR correction
+(Benjamini-Hochberg, via statsmodels) converts the 45 p-values into q-values, which control
+the expected proportion of false positives among the results declared significant — standard
+in proteomics/metabolomics for "differential abundance" tables.
 
-Test di default: Kruskal-Wallis (non parametrico, basato sui ranghi), non ANOVA. Motivo: nella
-metodologia gia' validata per questo dataset (vedi memoria di progetto), la skewness dei dati
-dopo log2+auto-scaling resta alta per diversi m/z (fino a ~2.4) — la mediana e' gia' preferita
-alla media per lo stesso motivo nelle heatmap. Kruskal-Wallis confronta le distribuzioni via
-ranghi ed e' piu' robusto a code lunghe/outlier del singolo pixel rispetto a un'ANOVA sui
-valori grezzi (scalati). --test anova resta disponibile per chi preferisce restare coerente con
-l'ANOVA gia' usata sui punteggi PCA in pca_msi_analysis.py.
+Default test: Kruskal-Wallis (non-parametric, rank-based), not ANOVA. Reason: in the
+methodology already validated for this dataset (see project memory), skewness after
+log2+auto-scaling remains high for several m/z (up to ~2.4) — the median is already preferred
+over the mean for the same reason in the heatmaps. Kruskal-Wallis compares distributions via
+ranks and is more robust to long tails/outlier pixels than an ANOVA on the raw (scaled)
+values. --test anova remains available for those who prefer to stay consistent with the ANOVA
+already used on the PCA scores in pca_msi_analysis.py.
 
-Uso:
+Usage:
     python3 pca_msi_fdr.py                          # Kruskal-Wallis + FDR (default)
     python3 pca_msi_fdr.py --test anova
     python3 pca_msi_fdr.py --alpha 0.01
-    python3 pca_msi_fdr.py --config msi_config.json  # su un campione diverso
+    python3 pca_msi_fdr.py --config msi_config.json  # on a different sample
 
-Richiede: pandas, numpy, scipy, statsmodels, matplotlib (oltre a pca_msi_analysis.py nella
-stessa cartella, di cui riusa le funzioni senza modificarlo).
+Requires: pandas, numpy, scipy, statsmodels, matplotlib (in addition to pca_msi_analysis.py in
+the same folder, whose functions it reuses without modifying it).
 """
 
 from __future__ import annotations
@@ -69,8 +69,8 @@ def per_analyte_test(
 
         if test == "kruskal":
             stat, p_val = stats.kruskal(*groups)
-            # eta-squared (H), effect size analoga a quella gia' usata per l'ANOVA sui
-            # punteggi PCA (Tomczak & Tomczak 2014): (H - k + 1) / (n - k)
+            # eta-squared (H), effect size analogous to the one already used for the ANOVA
+            # on PCA scores (Tomczak & Tomczak 2014): (H - k + 1) / (n - k)
             effect = (stat - k + 1) / (n_total - k)
         else:
             stat, p_val = stats.f_oneway(*groups)
@@ -101,16 +101,16 @@ def annotate_with_average(df: pd.DataFrame, avg_df: pd.DataFrame) -> pd.DataFram
 
     extra = df["mz"].apply(nearest_avg_row)
     df = pd.concat([df.reset_index(drop=True), extra.reset_index(drop=True)], axis=1)
-    df["region_maggior_intensita_media"] = df[avg_cols].idxmax(axis=1).str.replace("avg_", "", regex=False)
+    df["region_highest_avg_intensity"] = df[avg_cols].idxmax(axis=1).str.replace("avg_", "", regex=False)
     return df
 
 
 def plot_fdr(df: pd.DataFrame, alpha: float, test: str, outdir: Path, out_name: str = "fdr_per_analyte.svg"):
-    # Con N di pixel molto grande, il q-value (come il p-value) tende a saturare a ~0 per
-    # quasi tutti gli analiti anche con differenze modeste tra regioni (stesso fenomeno gia'
-    # documentato per l'ANOVA sui punteggi PCA in pca_msi_analysis.py) — un grafico ordinato
-    # per -log10(q) diventa quindi un muro di barre identiche, senza capacita' discriminante.
-    # Si ordina invece per effect_size, che resta informativo indipendentemente da N.
+    # With a very large N of pixels, the q-value (like the p-value) tends to saturate to ~0
+    # for almost every analyte even for modest differences between regions (the same
+    # phenomenon already documented for the ANOVA on PCA scores) — a plot ordered by
+    # -log10(q) thus becomes a wall of identical bars, with no discriminative power. It is
+    # instead ordered by effect_size, which stays informative regardless of N.
     ordered = df.sort_values("effect_size", ascending=False).reset_index(drop=True)
     fig, ax = plt.subplots(figsize=(7, max(4, 0.22 * len(ordered) + 1.5)))
 
@@ -126,13 +126,13 @@ def plot_fdr(df: pd.DataFrame, alpha: float, test: str, outdir: Path, out_name: 
     )
     ax.set_ylabel("m/z", color=INK)
     ax.set_title(
-        f"Test per-analita tra regioni ({test}) + FDR (Benjamini-Hochberg)\n"
-        f"{ordered['significant'].sum()}/{len(ordered)} significativi a q<{alpha} — ordinati per effect size"
+        f"Per-analyte test between regions ({test}) + FDR (Benjamini-Hochberg)\n"
+        f"{ordered['significant'].sum()}/{len(ordered)} significant at q<{alpha} — ordered by effect size"
     )
     ax.legend(
         handles=[
-            plt.Rectangle((0, 0), 1, 1, color=SIG_COLOR, label=f"significativo (q<{alpha})"),
-            plt.Rectangle((0, 0), 1, 1, color=NONSIG_COLOR, label=f"non significativo (q≥{alpha})"),
+            plt.Rectangle((0, 0), 1, 1, color=SIG_COLOR, label=f"significant (q<{alpha})"),
+            plt.Rectangle((0, 0), 1, 1, color=NONSIG_COLOR, label=f"not significant (q≥{alpha})"),
         ],
         fontsize=8,
     )
@@ -150,12 +150,12 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument("--test", choices=["kruskal", "anova"], default="kruskal")
-    parser.add_argument("--alpha", type=float, default=0.05, help="Soglia sul q-value per dichiarare significativo")
-    parser.add_argument("--top-n", type=int, default=15, help="Quante righe stampare a schermo")
+    parser.add_argument("--alpha", type=float, default=0.05, help="Threshold on the q-value to call an analyte significant")
+    parser.add_argument("--top-n", type=int, default=15, help="How many rows to print to screen")
     args = parser.parse_args()
 
     base_dir = Path(args.basedir).resolve()
@@ -167,7 +167,7 @@ def main():
 
     cfg = load_run_config(args.config, base_dir)
 
-    print("1) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("1) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -178,36 +178,37 @@ def main():
     scaled_df = pd.DataFrame(x_scaled, columns=mz_cols)
     scaled_df["Region"] = combined["Region"].values
 
-    print(f"\n2) Test per-analita tra {scaled_df['Region'].nunique()} regioni "
-          f"(test='{args.test}') su {len(mz_cols)} m/z...")
+    print(f"\n2) Per-analyte test between {scaled_df['Region'].nunique()} regions "
+          f"(test='{args.test}') on {len(mz_cols)} m/z...")
     df = per_analyte_test(scaled_df, mz_cols, args.test)
 
-    print(f"\n3) Correzione FDR (Benjamini-Hochberg, alpha={args.alpha})...")
+    print(f"\n3) FDR correction (Benjamini-Hochberg, alpha={args.alpha})...")
     df = annotate_with_average(df, avg_df)
     n_sig = int(df["significant"].sum())
-    print(f"   {n_sig}/{len(df)} analiti significativi a q < {args.alpha}")
+    print(f"   {n_sig}/{len(df)} analytes significant at q < {args.alpha}")
 
     out_path = outdir / "tables" / "fdr_per_analyte.csv"
     df.to_csv(out_path, index=False)
 
     cols_to_print = ["mz", "statistic", "p_value", "q_value", "effect_size", "significant"]
-    if "region_maggior_intensita_media" in df.columns:
-        cols_to_print.append("region_maggior_intensita_media")
+    if "region_highest_avg_intensity" in df.columns:
+        cols_to_print.append("region_highest_avg_intensity")
     top_by_effect = df.sort_values("effect_size", ascending=False)
-    print(f"\n--- Top {args.top_n} analiti per effect size ---")
+    print(f"\n--- Top {args.top_n} analytes by effect size ---")
     print(top_by_effect[cols_to_print].head(args.top_n).to_string(index=False))
     print(
-        "\nNota: con N di pixel molto grande, il q-value tende a saturare a ~0 per quasi tutti "
-        "gli analiti anche con differenze modeste tra regioni (stesso effetto gia' visto "
-        "sull'ANOVA dei punteggi PCA) — la tabella CSV resta ordinata per q-value (convenzione "
-        "FDR standard), ma per la rilevanza pratica usare effect_size, non il q-value in se'."
+        "\nNote: with a very large number of pixels, the q-value tends to saturate to ~0 for "
+        "almost every analyte even for modest differences between regions (the same effect "
+        "already seen for the ANOVA on PCA scores) — the CSV table stays ordered by q-value "
+        "(standard FDR convention), but for practical relevance use effect_size, not the "
+        "q-value itself."
     )
 
-    print("\n4) Generazione grafico...")
+    print("\n4) Generating figure...")
     plot_fdr(df, args.alpha, args.test, outdir)
 
-    print(f"\nFatto. Tabella: {out_path}")
-    print(f"Grafico: {outdir / 'figures' / 'fdr_per_analyte.svg'}")
+    print(f"\nDone. Table: {out_path}")
+    print(f"Figure: {outdir / 'figures' / 'fdr_per_analyte.svg'}")
 
 
 if __name__ == "__main__":

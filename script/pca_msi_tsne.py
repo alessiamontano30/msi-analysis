@@ -1,34 +1,34 @@
 """
-t-SNE (embedding non lineare 2D) sui pixel dello stesso dataset MSI usato da
-`pca_msi_analysis.py` — stessa matrice pixel x m/z, stessa normalizzazione (log2 +
-auto-scaling), per confrontare la separazione tra regioni con un metodo non lineare invece
-della sola PCA (che assume separazione lineare tra regioni).
+t-SNE (non-linear 2D embedding) on the pixels of the same MSI dataset used by
+`pca_msi_analysis.py` — same pixel x m/z matrix, same normalization (log2 + auto-scaling), to
+compare region separation with a non-linear method instead of PCA alone (which assumes linear
+separation between regions).
 
-Scala e fattibilita' (verificato su questa macchina prima di scrivere lo script): t-SNE di
-scikit-learn (metodo 'barnes_hut') scala circa O(n log n), non O(n^2) come il clustering
-gerarchico classico. Test di timing su dati sintetici a 45 dimensioni (stesse dimensioni di
-questo dataset): n=12.000 -> 16s, n=40.000 -> 58s (~550 MB di picco RAM). Estrapolando a
-~193.000 pixel: ~5 minuti, ~2.7 GB di RAM — fattibile per intero su questa macchina (24 GB).
-Per questo, a differenza delle heatmap per-pixel, il default qui usa TUTTI i pixel, non un
-sottocampione. E' comunque disponibile --max-points-per-region per un run piu' veloce
-(sottocampionamento stratificato per regione, stesso approccio gia' usato per il rendering
-dello score plot PCA in pca_msi_analysis.py).
+Scale and feasibility (verified on this machine before writing the script): scikit-learn's
+t-SNE ('barnes_hut' method) scales roughly O(n log n), not O(n^2) like classic hierarchical
+clustering. Timing tests on synthetic 45-dimensional data (same dimensionality as this
+dataset): n=12,000 -> 16s, n=40,000 -> 58s (~550 MB peak RAM). Extrapolating to ~193,000
+pixels: ~5 minutes, ~2.7 GB RAM — feasible in full on this machine (24 GB). Because of this,
+unlike the per-pixel heatmaps, the default here uses ALL pixels, not a subsample.
+--max-points-per-region is still available for a faster run (stratified subsampling per
+region, the same approach already used for rendering the PCA score plot in
+pca_msi_analysis.py).
 
-Nota interpretativa: a differenza della PCA, le distanze nello spazio t-SNE non sono
-direttamente proporzionali alle distanze nello spazio originale (t-SNE preserva soprattutto
-la struttura di vicinato locale, non le distanze globali) — utile per vedere se i cluster
-sono ben separati/compatti anche in modo non lineare, ma NON va usato per affermazioni
-quantitative tipo "la regione X e' Y volte piu' lontana della regione Z" (per quello restano
-valide le statistiche gia' fatte su PCA: ANOVA/Tukey HSD/MANOVA in pca_msi_analysis.py).
+Interpretive note: unlike PCA, distances in t-SNE space are not directly proportional to
+distances in the original space (t-SNE mainly preserves local neighborhood structure, not
+global distances) — useful to see whether clusters are well separated/compact even in a
+non-linear sense, but should NOT be used for quantitative statements like "region X is Y times
+farther than region Z" (for that, the statistics already done on PCA remain valid: ANOVA/Tukey
+HSD/MANOVA in pca_msi_analysis.py).
 
-Uso:
-    python3 pca_msi_tsne.py                                   # tutti i pixel (default)
-    python3 pca_msi_tsne.py --max-points-per-region 4000       # sottocampione piu' veloce
+Usage:
+    python3 pca_msi_tsne.py                                   # all pixels (default)
+    python3 pca_msi_tsne.py --max-points-per-region 4000       # faster subsample
     python3 pca_msi_tsne.py --perplexity 50
-    python3 pca_msi_tsne.py --config msi_config.json            # su un campione diverso
+    python3 pca_msi_tsne.py --config msi_config.json            # on a different sample
 
-Richiede: pandas, numpy, scikit-learn, matplotlib (oltre a pca_msi_analysis.py nella stessa
-cartella, di cui riusa le funzioni senza modificarlo).
+Requires: pandas, numpy, scikit-learn, matplotlib (in addition to pca_msi_analysis.py in the
+same folder, whose functions it reuses without modifying it).
 """
 
 from __future__ import annotations
@@ -56,9 +56,9 @@ from pca_msi_analysis import (
 def stratified_subsample(
     combined: pd.DataFrame, max_points_per_region: int | None, seed: int
 ) -> np.ndarray:
-    """Ritorna gli indici di riga da usare: tutti se max_points_per_region e' None,
-    altrimenti un sottocampione casuale stratificato per regione (stesso criterio usato
-    per il rendering dello score plot PCA)."""
+    """Returns the row indices to use: all of them if max_points_per_region is None,
+    otherwise a random subsample stratified by region (same criterion used for rendering
+    the PCA score plot)."""
     if max_points_per_region is None:
         return np.arange(len(combined))
 
@@ -88,8 +88,8 @@ def plot_tsne(
     ax.set_xlabel("t-SNE 1")
     ax.set_ylabel("t-SNE 2")
     ax.set_title(
-        f"t-SNE per regione (perplexity={perplexity:.0f}, n={n_points} pixel)\n"
-        "ellissi solo come guida visiva — le distanze in questo spazio non sono lineari"
+        f"t-SNE per region (perplexity={perplexity:.0f}, n={n_points} pixels)\n"
+        "ellipses are only a visual guide — distances in this space are not linear"
     )
     leg = ax.legend(markerscale=3, fontsize=8)
     for lh in leg.legend_handles:
@@ -107,15 +107,15 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument(
         "--max-points-per-region",
         type=int,
         default=None,
-        help="Sottocampiona ogni regione a al massimo N pixel prima del t-SNE (piu' veloce). "
-        "Default: None = usa tutti i pixel (fattibile, ~5 minuti su questo dataset).",
+        help="Subsample each region to at most N pixels before t-SNE (faster). "
+        "Default: None = use all pixels (feasible, ~5 minutes on this dataset).",
     )
     parser.add_argument("--perplexity", type=float, default=30.0)
     parser.add_argument("--learning-rate", type=str, default="auto")
@@ -132,7 +132,7 @@ def main():
 
     cfg = load_run_config(args.config, base_dir)
 
-    print("1) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("1) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -140,12 +140,12 @@ def main():
     mz_cols = [c for c in combined.columns if c not in ("Region", "Spot")]
     x_scaled, _, _ = preprocess(combined, mz_cols, pseudocount=cfg["pseudocount"])
 
-    print("\n2) Selezione pixel...")
+    print("\n2) Selecting pixels...")
     idx = stratified_subsample(combined, args.max_points_per_region, args.seed)
     x_sub = x_scaled[idx]
     regions_sub = combined["Region"].iloc[idx].reset_index(drop=True)
-    print(f"   {len(idx)} pixel selezionati su {len(combined)} totali "
-          f"({'tutti' if args.max_points_per_region is None else f'max {args.max_points_per_region}/regione'})")
+    print(f"   {len(idx)} pixels selected out of {len(combined)} total "
+          f"({'all' if args.max_points_per_region is None else f'max {args.max_points_per_region}/region'})")
 
     print(f"\n3) t-SNE (perplexity={args.perplexity}, max_iter={args.max_iter})...")
     t0 = time.time()
@@ -159,9 +159,9 @@ def main():
         n_jobs=-1,
     )
     embedding = tsne.fit_transform(x_sub)
-    print(f"   Fatto in {time.time() - t0:.1f}s")
+    print(f"   Done in {time.time() - t0:.1f}s")
 
-    print("\n4) Salvataggio risultati...")
+    print("\n4) Saving results...")
     out_df = pd.DataFrame(embedding, columns=["tsne1", "tsne2"])
     out_df["Region"] = regions_sub.values
     out_df["Spot"] = combined["Spot"].iloc[idx].reset_index(drop=True).values
@@ -169,8 +169,8 @@ def main():
 
     plot_tsne(embedding, regions_sub, outdir, args.perplexity, len(idx))
 
-    print(f"\nFatto. Embedding: {outdir / 'tables' / 'tsne_embedding.csv'}")
-    print(f"Grafico: {outdir / 'figures' / 'tsne_scatter.svg'}")
+    print(f"\nDone. Embedding: {outdir / 'tables' / 'tsne_embedding.csv'}")
+    print(f"Figure: {outdir / 'figures' / 'tsne_scatter.svg'}")
 
 
 if __name__ == "__main__":

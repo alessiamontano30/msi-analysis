@@ -1,34 +1,32 @@
 """
-Curve ROC + AUC per gli analiti caratterizzanti gia' selezionati da
-`pca_msi_characterizing_analytes.py` (in una qualunque delle sue modalita': soglia, stepwise o
-top-N-per-regione) — per ciascun analita, quanto la sua intensita' (scalata, log2+auto-scaling)
-discrimina la regione che meglio lo caratterizza ("best_region") dal resto ("one-vs-rest"),
-pixel per pixel.
+ROC curves + AUC for the characterizing analytes already selected by
+`pca_msi_characterizing_analytes.py` (in any of its modes: threshold, stepwise, or
+top-N-per-region) — for each analyte, how well its (scaled, log2+auto-scaling) intensity
+discriminates the region that best characterizes it ("best_region") from the rest
+("one-vs-rest"), pixel by pixel.
 
-Perche' in aggiunta a log2FC e eta^2-H (gia' calcolati a monte): log2FC ed eta^2 misurano
-l'entita' della differenza tra le MEDIANE/medie delle distribuzioni, ma non dicono direttamente
-quanto bene un singolo valore di intensita' permetterebbe di classificare un pixel come
-appartenente o no a quella regione — cioe' quanto le due distribuzioni (regione vs resto) si
-sovrappongono. AUC=1.0 vuol dire separazione perfetta (nessuna sovrapposizione), AUC=0.5 vuol
-dire nessun potere discriminante (le due distribuzioni sono indistinguibili sulla base di questo
-solo analita). E' la stessa logica delle curve ROC per singolo marcatore in diagnostica clinica
-(es. Scanpy/scikit-learn per marker genici).
+Why in addition to log2FC and eta^2-H (already computed upstream): log2FC and eta^2 measure
+the magnitude of the difference between the medians/means of the distributions, but don't
+directly say how well a single intensity value would let you classify a pixel as belonging or
+not to that region — that is, how much the two distributions (region vs the rest) overlap.
+AUC=1.0 means perfect separation (no overlap), AUC=0.5 means no discriminative power (the two
+distributions are indistinguishable based on this analyte alone). Same logic as ROC curves for
+a single marker in clinical diagnostics (e.g. Scanpy/scikit-learn for gene markers).
 
-A differenza del test statistico di significativita' (pca_msi_fdr_pseudobulk.py), qui si usano
-i PIXEL GREZZI, non le pseudo-repliche: l'AUC e' una misura descrittiva di separabilita', non un
-test d'ipotesi, quindi il problema di pseudo-replicazione (che gonfia artificialmente la
-significativita' di un test) non si applica allo stesso modo — anzi, la domanda pratica ("quanto
-bene classificherei UN pixel guardando questo m/z") riguarda proprio i singoli pixel, non i
-sotto-cluster aggregati.
+Unlike the significance test (pca_msi_fdr_pseudobulk.py), this uses RAW PIXELS, not
+pseudo-replicates: AUC is a descriptive measure of separability, not a hypothesis test, so the
+pseudo-replication problem (which artificially inflates a test's significance) doesn't apply
+the same way — if anything, the practical question ("how well would I classify ONE pixel by
+looking at this m/z") is precisely about individual pixels.
 
-Uso:
+Usage:
     python3 pca_msi_characterizing_analytes_roc.py
     python3 pca_msi_characterizing_analytes_roc.py --analytes-table pca_output/tables/characterizing_analytes_threshold.csv
     python3 pca_msi_characterizing_analytes_roc.py --config msi_config.json
 
-Richiede: pandas, numpy, scikit-learn, matplotlib (oltre a pca_msi_analysis.py nella stessa
-cartella, di cui riusa le funzioni senza modificarla). Va lanciato DOPO
-pca_msi_characterizing_analytes.py (legge il suo CSV di output, non lo ricalcola).
+Requires: pandas, numpy, scikit-learn, matplotlib (in addition to pca_msi_analysis.py in the
+same folder, whose functions it reuses without modifying it). Must be run AFTER
+pca_msi_characterizing_analytes.py (reads its output CSV, does not recompute it).
 """
 
 from __future__ import annotations
@@ -58,8 +56,8 @@ MUTED = "#898781"
 def compute_roc_curves(
     x_scaled: np.ndarray, mz_cols: list[str], regions: pd.Series, selected_df: pd.DataFrame
 ) -> tuple[pd.DataFrame, dict]:
-    """Per ciascun analita selezionato, ROC one-vs-rest (best_region vs il resto) sui pixel
-    grezzi. Ritorna (tabella riassuntiva con AUC, dict {(mz, best_region): (fpr, tpr)})."""
+    """For each selected analyte, one-vs-rest ROC (best_region vs the rest) on the raw
+    pixels. Returns (summary table with AUC, dict {(mz, best_region): (fpr, tpr)})."""
     rows = []
     curves = {}
     for row in selected_df.itertuples():
@@ -106,9 +104,9 @@ def plot_roc_by_region(
         ax.plot([0, 1], [0, 1], color=MUTED, linestyle="--", linewidth=0.8)
         ax.set_xlim(-0.02, 1.02)
         ax.set_ylim(-0.02, 1.02)
-        ax.set_xlabel("Falsi positivi", color=INK, fontsize=8)
-        ax.set_ylabel("Veri positivi", color=INK, fontsize=8)
-        ax.set_title(f"{region} (n={len(sub)} analiti)", color=INK, fontsize=9)
+        ax.set_xlabel("False positive rate", color=INK, fontsize=8)
+        ax.set_ylabel("True positive rate", color=INK, fontsize=8)
+        ax.set_title(f"{region} (n={len(sub)} analytes)", color=INK, fontsize=9)
         ax.tick_params(colors=MUTED, labelsize=7)
         ax.legend(fontsize=6, loc="lower right", frameon=False)
 
@@ -116,7 +114,7 @@ def plot_roc_by_region(
         ax.axis("off")
 
     fig.suptitle(
-        "ROC one-vs-rest per analita caratterizzante (best_region vs resto, pixel grezzi)",
+        "One-vs-rest ROC for each characterizing analyte (best_region vs the rest, raw pixels)",
         color=INK, fontsize=11,
     )
     fig.tight_layout()
@@ -130,14 +128,14 @@ def main():
     parser.add_argument("--outdir", type=str, default="pca_output")
     parser.add_argument(
         "--config", type=str, default=None,
-        help="JSON di configurazione (vedi msi_config.example.json), solo per ricavare l'ordine delle "
-        "regioni e ricostruire la matrice pixel x m/z; l'elenco di analiti selezionati resta quello "
-        "gia' calcolato da pca_msi_characterizing_analytes.py.",
+        help="Configuration JSON (see msi_config.example.json), only to derive the region order and "
+        "rebuild the pixel x m/z matrix; the list of selected analytes is still the one already "
+        "computed by pca_msi_characterizing_analytes.py.",
     )
     parser.add_argument(
         "--analytes-table", type=str, default="pca_output/tables/characterizing_analytes_stepwise.csv",
-        help="CSV prodotto da pca_msi_characterizing_analytes.py (qualunque modalita': threshold, "
-        "stepwise o top-N-per-regione — servono solo le colonne 'mz' e 'best_region').",
+        help="CSV produced by pca_msi_characterizing_analytes.py (any mode: threshold, "
+        "stepwise, or top-N-per-region — only the 'mz' and 'best_region' columns are needed).",
     )
     args = parser.parse_args()
 
@@ -154,11 +152,11 @@ def main():
     analytes_path = Path(args.analytes_table)
     if not analytes_path.is_absolute():
         analytes_path = base_dir / analytes_path
-    print(f"1) Lettura {analytes_path.name} (analiti caratterizzanti gia' selezionati)...")
+    print(f"1) Reading {analytes_path.name} (already-selected characterizing analytes)...")
     selected_df = pd.read_csv(analytes_path)
-    print(f"   {len(selected_df)} analiti letti")
+    print(f"   {len(selected_df)} analytes read")
 
-    print("\n2) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("\n2) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, _ = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -166,25 +164,25 @@ def main():
     mz_cols = [c for c in combined.columns if c not in ("Region", "Spot")]
     x_scaled, _, _ = preprocess(combined, mz_cols, pseudocount=cfg["pseudocount"])
 
-    print(f"\n3) Calcolo ROC/AUC one-vs-rest per {len(selected_df)} analiti, su {len(combined)} pixel grezzi...")
+    print(f"\n3) Computing one-vs-rest ROC/AUC for {len(selected_df)} analytes, on {len(combined)} raw pixels...")
     summary, curves = compute_roc_curves(x_scaled, mz_cols, combined["Region"], selected_df)
 
     out_path = outdir / "tables" / "characterizing_analytes_roc_auc.csv"
     summary.to_csv(out_path, index=False)
 
-    print("\n--- AUC per regione (ordinate per AUC decrescente) ---")
+    print("\n--- AUC per region (ordered by decreasing AUC) ---")
     for region in region_order:
         sub = summary[summary["best_region"] == region]
         if sub.empty:
             continue
-        print(f"\n{region} (n={len(sub)}, AUC media={sub['auc'].mean():.3f}):")
+        print(f"\n{region} (n={len(sub)}, mean AUC={sub['auc'].mean():.3f}):")
         print(sub[["mz", "auc", "n_pos", "n_neg"]].to_string(index=False))
 
-    print("\n4) Generazione grafico ROC...")
+    print("\n4) Generating ROC figure...")
     plot_roc_by_region(summary, curves, region_order, outdir)
 
-    print(f"\nFatto. Tabella: {out_path}")
-    print(f"Grafico: {outdir / 'figures' / 'characterizing_analytes_roc.svg'}")
+    print(f"\nDone. Table: {out_path}")
+    print(f"Figure: {outdir / 'figures' / 'characterizing_analytes_roc.svg'}")
 
 
 if __name__ == "__main__":

@@ -1,51 +1,50 @@
 """
-UMAP (embedding non lineare 2D) sui pixel dello stesso dataset MSI usato da
-`pca_msi_analysis.py` — stessa matrice pixel x m/z, stessa normalizzazione (log2 +
-auto-scaling), con statistiche associate per quantificare la qualita' dell'embedding e la
-separazione tra regioni al suo interno.
+UMAP (non-linear 2D embedding) on the pixels of the same MSI dataset used by
+`pca_msi_analysis.py` — same pixel x m/z matrix, same normalization (log2 + auto-scaling),
+with associated statistics to quantify the embedding's quality and the separation between
+regions within it.
 
-Perche' in aggiunta a `pca_msi_tsne.py`: UMAP e t-SNE sono entrambi metodi non lineari, ma
-UMAP preserva meglio la struttura globale (distanze relative tra cluster, non solo il
-vicinato locale) ed e' molto piu' scalabile. Verificato empiricamente su questa macchina
-prima di scrivere lo script, su dati sintetici a 45 dimensioni (stesse dimensioni di questo
-dataset): n=100.000 -> 41s, n=193.000 (l'intero dataset) -> 77s, ~2.7 GB di picco RAM. Per
-questo, a differenza di t-SNE (~5 minuti gia' al limite), qui il default usa SEMPRE tutti i
-pixel senza bisogno di sottocampionare per la fattibilita' del fit stesso.
+Why in addition to `pca_msi_tsne.py`: UMAP and t-SNE are both non-linear methods, but UMAP
+better preserves global structure (relative distances between clusters, not just local
+neighborhoods) and is much more scalable. Verified empirically on this machine before writing
+the script, on synthetic 45-dimensional data (same dimensionality as this dataset): n=100,000
+-> 41s, n=193,000 (the whole dataset) -> 77s, ~2.7 GB peak RAM. Because of this, unlike t-SNE
+(~5 minutes, already close to its limit), the default here ALWAYS uses all pixels, with no
+need to subsample for the fit itself to be feasible.
 
-Nota interpretativa (stessa cautela gia' documentata per t-SNE): le distanze nello spazio
-UMAP non sono direttamente proporzionali alle distanze nello spazio originale — utile per
-ispezionare visivamente compattezza/separazione dei cluster, ma per affermazioni quantitative
-del tipo "la regione X e' Y volte piu' lontana della regione Z" restano valide le statistiche
-gia' fatte su PCA (ANOVA/Tukey HSD/MANOVA in pca_msi_analysis.py).
+Interpretive note (same caveat already documented for t-SNE): distances in UMAP space are not
+directly proportional to distances in the original space — useful to visually inspect cluster
+compactness/separation, but for quantitative statements like "region X is Y times farther than
+region Z" the statistics already done on PCA remain valid (ANOVA/Tukey HSD/MANOVA in
+pca_msi_analysis.py).
 
-Statistiche associate calcolate qui (a differenza di pca_msi_tsne.py, che e' solo
-visualizzazione):
-1. Trustworthiness (sklearn.manifold.trustworthiness): quanto l'embedding 2D e' fedele al
-   vicinato locale nello spazio originale a 45 dimensioni (1.0 = nessuna falsa vicinanza
-   introdotta dalla proiezione). E' una diagnostica sulla PROIEZIONE, non sulle regioni.
-   Richiede una matrice di distanze O(n^2) — calcolata quindi su un sottocampione
-   (--stats-sample-size, default 5000 pixel), non sull'intero dataset.
-2. Silhouette score (sklearn.metrics.silhouette_score/silhouette_samples): quanto le regioni
-   appaiono compatte e separate NELLO SPAZIO UMAP 2D — anche questo su sottocampione per lo
-   stesso motivo O(n^2). Riportato un valore medio globale e uno per regione.
-3. Test di separazione tra regioni sulle coordinate UMAP1/UMAP2, con FDR e effect size: stesso
-   framework Kruskal-Wallis/ANOVA + Benjamini-Hochberg + eta^2-H gia' validato in
-   `pca_msi_fdr.py` (funzione `per_analyte_test`, riusata invariata trattando umap1/umap2 come
-   se fossero due "analiti"), ma applicato a PSEUDO-REPLICHE (sotto-cluster MiniBatchKMeans
-   per regione via `build_pseudobulk`, riusata invariata da `pca_msi_fdr_pseudobulk.py`) invece
-   che ai pixel grezzi. Motivo: sui pixel grezzi il p/q-value satura a 0 per pseudo-
-   replicazione (stesso fenomeno gia' documentato e risolto per il test per-analita sui m/z)
-   — qui si applica direttamente la versione gia' onesta fin dall'inizio.
+Associated statistics computed here (unlike pca_msi_tsne.py, which is visualization only):
+1. Trustworthiness (sklearn.manifold.trustworthiness): how faithful the 2D embedding is to the
+   local neighborhood in the original 45-dimensional space (1.0 = no false neighbors
+   introduced by the projection). This is a diagnostic about the PROJECTION, not about the
+   regions. Requires an O(n^2) distance matrix — computed on a subsample
+   (--stats-sample-size, default 5000 pixels), not the whole dataset.
+2. Silhouette score (sklearn.metrics.silhouette_score/silhouette_samples): how compact and
+   separated the regions look IN UMAP 2D SPACE — also on a subsample, for the same O(n^2)
+   reason. A global mean value and a per-region one are reported.
+3. Region-separation test on the UMAP1/UMAP2 coordinates, with FDR and effect size: same
+   Kruskal-Wallis/ANOVA + Benjamini-Hochberg + eta^2-H framework already validated in
+   `pca_msi_fdr.py` (function `per_analyte_test`, reused unmodified, treating umap1/umap2 as
+   if they were two "analytes"), but applied to PSEUDO-REPLICATES (per-region MiniBatchKMeans
+   sub-clusters via `build_pseudobulk`, reused unmodified from `pca_msi_fdr_pseudobulk.py`)
+   instead of raw pixels. Reason: on raw pixels, the p/q-value saturates to 0 due to
+   pseudo-replication (the same phenomenon already documented and solved for the per-analyte
+   test on m/z) — here the already-honest version is applied from the start.
 
-Uso:
-    python3 pca_msi_umap.py                                   # tutti i pixel (default)
+Usage:
+    python3 pca_msi_umap.py                                   # all pixels (default)
     python3 pca_msi_umap.py --n-neighbors 30 --min-dist 0.3
-    python3 pca_msi_umap.py --max-points-per-region 4000       # sottocampione piu' veloce
-    python3 pca_msi_umap.py --config msi_config.json           # su un campione diverso
+    python3 pca_msi_umap.py --max-points-per-region 4000       # faster subsample
+    python3 pca_msi_umap.py --config msi_config.json           # on a different sample
 
-Richiede: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn (oltre a
-pca_msi_analysis.py, pca_msi_tsne.py, pca_msi_fdr.py e pca_msi_fdr_pseudobulk.py nella stessa
-cartella, di cui riusa le funzioni senza modificarle).
+Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn (in addition
+to pca_msi_analysis.py, pca_msi_tsne.py, pca_msi_fdr.py and pca_msi_fdr_pseudobulk.py in the
+same folder, whose functions it reuses without modifying them).
 """
 
 from __future__ import annotations
@@ -92,8 +91,8 @@ def plot_umap(
     ax.set_xlabel("UMAP 1")
     ax.set_ylabel("UMAP 2")
     ax.set_title(
-        f"UMAP per regione (n_neighbors={n_neighbors}, min_dist={min_dist:.2f}, n={n_points} pixel)\n"
-        "ellissi solo come guida visiva — le distanze in questo spazio non sono lineari"
+        f"UMAP per region (n_neighbors={n_neighbors}, min_dist={min_dist:.2f}, n={n_points} pixels)\n"
+        "ellipses are only a visual guide — distances in this space are not linear"
     )
     leg = ax.legend(markerscale=3, fontsize=8)
     for lh in leg.legend_handles:
@@ -107,8 +106,8 @@ def embedding_quality_metrics(
     x_scaled: np.ndarray, embedding: np.ndarray, regions: pd.Series, n_neighbors: int,
     sample_size: int, seed: int,
 ) -> tuple[dict, pd.DataFrame]:
-    """Trustworthiness della proiezione + silhouette globale/per-regione, su un
-    sottocampione (entrambe le metriche richiedono una matrice di distanze O(n^2))."""
+    """Trustworthiness of the projection + global/per-region silhouette, on a subsample
+    (both metrics require an O(n^2) distance matrix)."""
     rng = np.random.default_rng(seed)
     n = len(embedding)
     sub_idx = rng.choice(n, size=min(sample_size, n), replace=False)
@@ -135,12 +134,12 @@ def region_separation_test(
     embedding: np.ndarray, regions: pd.Series, region_order: list[str], n_clusters: int,
     stat: str, test: str, alpha: float, seed: int,
 ) -> pd.DataFrame:
-    """Test Kruskal-Wallis/ANOVA + FDR + effect size su umap1/umap2, su pseudo-repliche
-    (sotto-cluster MiniBatchKMeans per regione) invece che sui pixel grezzi — stesso
-    ragionamento anti-pseudoreplicazione gia' validato in pca_msi_fdr_pseudobulk.py."""
-    # per_analyte_test/build_pseudobulk vengono da pca_msi_fdr(_pseudobulk).py, pensati per
-    # colonne m/z: la colonna "mz" del risultato viene convertita a float, quindi le colonne
-    # qui devono avere nomi numerici ("1"/"2") invece di "umap1"/"umap2"; rimappati alla fine.
+    """Kruskal-Wallis/ANOVA + FDR + effect size test on umap1/umap2, on pseudo-replicates
+    (per-region MiniBatchKMeans sub-clusters) instead of raw pixels — same
+    anti-pseudo-replication reasoning already validated in pca_msi_fdr_pseudobulk.py."""
+    # per_analyte_test/build_pseudobulk come from pca_msi_fdr(_pseudobulk).py and were designed
+    # for m/z columns: the result's "mz" column gets converted to float, so the columns here
+    # must have numeric names ("1"/"2") instead of "umap1"/"umap2"; remapped at the end.
     axis_names = {1.0: "umap1", 2.0: "umap2"}
     umap_df = pd.DataFrame(embedding, columns=["1", "2"])
     umap_df["Region"] = regions.values
@@ -160,15 +159,15 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument(
         "--max-points-per-region",
         type=int,
         default=None,
-        help="Sottocampiona ogni regione a al massimo N pixel prima di UMAP. "
-        "Default: None = usa tutti i pixel (fattibile, ~1-2 minuti su questo dataset).",
+        help="Subsample each region to at most N pixels before UMAP. "
+        "Default: None = use all pixels (feasible, ~1-2 minutes on this dataset).",
     )
     parser.add_argument("--n-neighbors", type=int, default=15)
     parser.add_argument("--min-dist", type=float, default=0.1)
@@ -176,15 +175,15 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
         "--stats-sample-size", type=int, default=5000,
-        help="Numero di pixel sottocampionati per trustworthiness e silhouette (metriche O(n^2))",
+        help="Number of pixels subsampled for trustworthiness and silhouette (O(n^2) metrics)",
     )
     parser.add_argument(
         "--n-clusters", type=int, default=50,
-        help="Pseudo-repliche (sotto-cluster MiniBatchKMeans) per regione, per il test di separazione",
+        help="Pseudo-replicates (MiniBatchKMeans sub-clusters) per region, for the separation test",
     )
     parser.add_argument(
         "--pseudobulk-stat", choices=["median", "mean"], default="median",
-        help="Statistica di aggregazione per sotto-cluster nel test di separazione",
+        help="Aggregation statistic per sub-cluster in the separation test",
     )
     parser.add_argument("--test", choices=["kruskal", "anova"], default="kruskal")
     parser.add_argument("--alpha", type=float, default=0.05)
@@ -200,7 +199,7 @@ def main():
     cfg = load_run_config(args.config, base_dir)
     region_order = list(cfg["region_files"].keys())
 
-    print("1) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("1) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -208,19 +207,19 @@ def main():
     mz_cols = [c for c in combined.columns if c not in ("Region", "Spot")]
     x_scaled, _, _ = preprocess(combined, mz_cols, pseudocount=cfg["pseudocount"])
 
-    print("\n2) Selezione pixel...")
+    print("\n2) Selecting pixels...")
     idx = stratified_subsample(combined, args.max_points_per_region, args.seed)
     x_sub = x_scaled[idx]
     regions_sub = combined["Region"].iloc[idx].reset_index(drop=True)
-    print(f"   {len(idx)} pixel selezionati su {len(combined)} totali "
-          f"({'tutti' if args.max_points_per_region is None else f'max {args.max_points_per_region}/regione'})")
+    print(f"   {len(idx)} pixels selected out of {len(combined)} total "
+          f"({'all' if args.max_points_per_region is None else f'max {args.max_points_per_region}/region'})")
 
     print(f"\n3) UMAP (n_neighbors={args.n_neighbors}, min_dist={args.min_dist}, metric='{args.metric}')...")
     t0 = time.time()
     with warnings.catch_warnings():
-        # random_state fissato per riproducibilita' -> umap-learn forza n_jobs=1 e lo segnala
-        # con un UserWarning; e' il comportamento voluto, non un problema (vedi memoria di
-        # progetto sui warning innocui gia' documentati per PCA/KMeans su questa macchina).
+        # random_state fixed for reproducibility -> umap-learn forces n_jobs=1 and reports it
+        # with a UserWarning; this is the intended behavior, not a problem (see the project
+        # notes on harmless warnings already documented for PCA/KMeans on this machine).
         warnings.filterwarnings("ignore", category=UserWarning, module="umap")
         reducer = umap.UMAP(
             n_components=2,
@@ -231,9 +230,9 @@ def main():
             n_jobs=1,
         )
         embedding = reducer.fit_transform(x_sub)
-    print(f"   Fatto in {time.time() - t0:.1f}s")
+    print(f"   Done in {time.time() - t0:.1f}s")
 
-    print("\n4) Salvataggio embedding...")
+    print("\n4) Saving embedding...")
     out_df = pd.DataFrame(embedding, columns=["umap1", "umap2"])
     out_df["Region"] = regions_sub.values
     out_df["Spot"] = combined["Spot"].iloc[idx].reset_index(drop=True).values
@@ -241,21 +240,21 @@ def main():
 
     plot_umap(embedding, regions_sub, outdir, args.n_neighbors, args.min_dist, len(idx))
 
-    print(f"\n5) Statistiche di qualita' dell'embedding (trustworthiness + silhouette, "
-          f"su sottocampione di {args.stats_sample_size} pixel)...")
+    print(f"\n5) Embedding quality statistics (trustworthiness + silhouette, "
+          f"on a subsample of {args.stats_sample_size} pixels)...")
     quality_summary, sil_by_region = embedding_quality_metrics(
         x_sub, embedding, regions_sub, args.n_neighbors, args.stats_sample_size, args.seed,
     )
-    print(f"   trustworthiness = {quality_summary['trustworthiness']:.3f} (1.0 = proiezione "
-          f"perfettamente fedele al vicinato originale)")
-    print(f"   silhouette globale = {quality_summary['silhouette_global']:.3f} "
-          f"(vicino a +1 = regioni compatte e ben separate nello spazio UMAP)")
+    print(f"   trustworthiness = {quality_summary['trustworthiness']:.3f} (1.0 = projection "
+          f"perfectly faithful to the original neighborhood)")
+    print(f"   global silhouette = {quality_summary['silhouette_global']:.3f} "
+          f"(close to +1 = regions are compact and well separated in UMAP space)")
     print(sil_by_region.to_string(index=False))
     pd.DataFrame([quality_summary]).to_csv(outdir / "tables" / "umap_quality_metrics.csv", index=False)
     sil_by_region.to_csv(outdir / "tables" / "umap_silhouette_by_region.csv", index=False)
 
-    print(f"\n6) Test di separazione tra regioni su UMAP1/UMAP2 ({args.n_clusters} "
-          f"pseudo-repliche/regione, test='{args.test}')...")
+    print(f"\n6) Region-separation test on UMAP1/UMAP2 ({args.n_clusters} "
+          f"pseudo-replicates/region, test='{args.test}')...")
     sep_df = region_separation_test(
         embedding, regions_sub, region_order, args.n_clusters, args.pseudobulk_stat,
         args.test, args.alpha, args.seed,
@@ -263,10 +262,10 @@ def main():
     sep_df.to_csv(outdir / "tables" / "umap_region_separation.csv", index=False)
     print(sep_df.to_string(index=False))
 
-    print(f"\nFatto. Embedding: {outdir / 'tables' / 'umap_embedding.csv'}")
-    print(f"Grafico: {outdir / 'figures' / 'umap_scatter.svg'}")
-    print(f"Metriche di qualita': {outdir / 'tables' / 'umap_quality_metrics.csv'}")
-    print(f"Separazione tra regioni: {outdir / 'tables' / 'umap_region_separation.csv'}")
+    print(f"\nDone. Embedding: {outdir / 'tables' / 'umap_embedding.csv'}")
+    print(f"Figure: {outdir / 'figures' / 'umap_scatter.svg'}")
+    print(f"Quality metrics: {outdir / 'tables' / 'umap_quality_metrics.csv'}")
+    print(f"Region separation: {outdir / 'tables' / 'umap_region_separation.csv'}")
 
 
 if __name__ == "__main__":

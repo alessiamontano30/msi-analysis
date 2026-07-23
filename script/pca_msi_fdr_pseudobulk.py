@@ -1,32 +1,33 @@
 """
-Come `pca_msi_fdr.py`, ma testando le regioni su PSEUDO-REPLICHE invece che sui pixel grezzi.
+Like `pca_msi_fdr.py`, but testing regions on PSEUDO-REPLICATES instead of raw pixels.
 
-Perche' serve: i pixel di una stessa regione NON sono osservazioni indipendenti — pixel
-adiacenti condividono la stessa biologia locale (autocorrelazione spaziale). Trattare ~193.000
-pixel come 193.000 replicati indipendenti (come fa `pca_msi_fdr.py`) e' pseudo-replicazione:
-gonfia artificialmente la numerosita' del test, facendo collassare il p-value/q-value a 0 anche
-per differenze biologicamente irrilevanti (verificato: TUTTI i 45 q-value di
-`pca_msi_fdr.py` sono esattamente 0.0 in doppia precisione).
+Why this is needed: pixels within the same region are NOT independent observations — adjacent
+pixels share the same local biology (spatial autocorrelation). Treating ~193,000 pixels as
+193,000 independent replicates (as `pca_msi_fdr.py` does) is textbook pseudo-replication: it
+artificially inflates the test's sample size, collapsing the p-value/q-value to 0 even for
+biologically irrelevant differences (verified: ALL 45 q-values from `pca_msi_fdr.py` are
+exactly 0.0 in double precision).
 
-Soluzione standard in letteratura omics/spatial (analisi "pseudobulk"): invece del singolo
-pixel, l'unita' statistica diventa un sotto-cluster di pixel simili entro la regione — qui i
-50 mini-cluster per regione gia' calcolati con MiniBatchKMeans in `pca_heatmap_replicates.py`
-(stessa impostazione, aggiornata da 40 a 50, gia' validata dal committente come "N ROI dentro
-la ROI generale"). Per ciascuno dei 50 sotto-cluster per regione si calcola un solo valore
-(mediana, come nelle heatmap, per coerenza con la metodologia gia' validata) per ciascun m/z:
-il test per-analita (Kruskal-Wallis/ANOVA + FDR) confronta poi le 4 regioni su questi ~200
-valori aggregati (50 per regione), non su 193.000 pixel — numerosita' molto piu' onesta,
-p/q-value che tornano a variare davvero invece di saturare tutti a zero.
+Standard solution in the omics/spatial literature ("pseudobulk" analysis): instead of the
+single pixel, the statistical unit becomes a sub-cluster of similar pixels within the region —
+here, the 50 mini-clusters per region already computed with MiniBatchKMeans in
+`pca_heatmap_replicates.py` (same setting, updated from 40 to 50, already validated by the
+commissioner as "N ROIs inside the general ROI"). For each of the 50 sub-clusters per region,
+a single value is computed (median, as in the heatmaps, for consistency with the already
+validated methodology) for each m/z: the per-analyte test (Kruskal-Wallis/ANOVA + FDR) then
+compares the 4 regions on these ~200 aggregated values (50 per region), not on 193,000 pixels
+— a much more honest sample size, with p/q-values that genuinely vary again instead of all
+saturating to zero.
 
-Uso:
+Usage:
     python3 pca_msi_fdr_pseudobulk.py
     python3 pca_msi_fdr_pseudobulk.py --n-clusters 50 --stat median
     python3 pca_msi_fdr_pseudobulk.py --test anova
     python3 pca_msi_fdr_pseudobulk.py --config msi_config.json
 
-Richiede: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib (oltre a
-pca_msi_analysis.py e pca_msi_fdr.py nella stessa cartella, di cui riusa le funzioni senza
-modificarli).
+Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib (in addition to
+pca_msi_analysis.py and pca_msi_fdr.py in the same folder, whose functions it reuses without
+modifying them).
 """
 
 from __future__ import annotations
@@ -66,7 +67,7 @@ def build_pseudobulk(
         pseudo = sub.groupby("cluster")[mz_cols].agg(agg_func).reset_index(drop=True)
         pseudo.insert(0, "Region", region)
         rows.append(pseudo)
-        print(f"   {region}: {k} pseudo-repliche (mediana per sotto-cluster, MiniBatchKMeans)")
+        print(f"   {region}: {k} pseudo-replicates (median per sub-cluster, MiniBatchKMeans)")
 
     return pd.concat(rows, ignore_index=True)
 
@@ -79,13 +80,13 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
-    parser.add_argument("--n-clusters", type=int, default=50, help="Pseudo-repliche (sotto-cluster) per regione")
+    parser.add_argument("--n-clusters", type=int, default=50, help="Pseudo-replicates (sub-clusters) per region")
     parser.add_argument(
         "--stat", choices=["median", "mean"], default="median",
-        help="Statistica di aggregazione per sotto-cluster: 'median' (default, coerente con le heatmap) o 'mean'",
+        help="Aggregation statistic per sub-cluster: 'median' (default, consistent with the heatmaps) or 'mean'",
     )
     parser.add_argument("--test", choices=["kruskal", "anova"], default="kruskal")
     parser.add_argument("--alpha", type=float, default=0.05)
@@ -103,7 +104,7 @@ def main():
     cfg = load_run_config(args.config, base_dir)
     region_order = list(cfg["region_files"].keys())
 
-    print("1) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("1) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -114,38 +115,38 @@ def main():
     scaled_df = pd.DataFrame(x_scaled, columns=mz_cols)
     scaled_df["Region"] = combined["Region"].values
 
-    print(f"\n2) Costruzione pseudo-repliche ({args.n_clusters} sotto-cluster/regione, stat='{args.stat}')...")
+    print(f"\n2) Building pseudo-replicates ({args.n_clusters} sub-clusters/region, stat='{args.stat}')...")
     pseudobulk_df = build_pseudobulk(scaled_df, mz_cols, region_order, args.n_clusters, args.stat, args.seed)
-    print(f"   Totale pseudo-repliche: {len(pseudobulk_df)} (invece di {len(scaled_df)} pixel grezzi)")
+    print(f"   Total pseudo-replicates: {len(pseudobulk_df)} (instead of {len(scaled_df)} raw pixels)")
     pseudobulk_df.to_csv(outdir / "tables" / "fdr_pseudobulk_units.csv", index=False)
 
-    print(f"\n3) Test per-analita tra {pseudobulk_df['Region'].nunique()} regioni "
-          f"(test='{args.test}') su {len(mz_cols)} m/z, sulle pseudo-repliche...")
+    print(f"\n3) Per-analyte test between {pseudobulk_df['Region'].nunique()} regions "
+          f"(test='{args.test}') on {len(mz_cols)} m/z, on the pseudo-replicates...")
     df = per_analyte_test(pseudobulk_df, mz_cols, args.test)
 
-    print(f"\n4) Correzione FDR (Benjamini-Hochberg, alpha={args.alpha})...")
+    print(f"\n4) FDR correction (Benjamini-Hochberg, alpha={args.alpha})...")
     df = annotate_with_average(df, avg_df)
     n_sig = int(df["significant"].sum())
-    print(f"   {n_sig}/{len(df)} analiti significativi a q < {args.alpha}")
+    print(f"   {n_sig}/{len(df)} analytes significant at q < {args.alpha}")
     print(f"   q-value: min={df['q_value'].min():.3g}  max={df['q_value'].max():.3g}  "
-          f"(su pca_msi_fdr.py, sui pixel grezzi, erano tutti 0.0 esatti)")
+          f"(in pca_msi_fdr.py, on raw pixels, they were all exactly 0.0)")
 
     out_path = outdir / "tables" / "fdr_pseudobulk_per_analyte.csv"
     df.to_csv(out_path, index=False)
 
     cols_to_print = ["mz", "statistic", "p_value", "q_value", "effect_size", "significant"]
-    if "region_maggior_intensita_media" in df.columns:
-        cols_to_print.append("region_maggior_intensita_media")
-    print(f"\n--- Top {args.top_n} analiti per q-value (ora informativo, non tutto a 0) ---")
+    if "region_highest_avg_intensity" in df.columns:
+        cols_to_print.append("region_highest_avg_intensity")
+    print(f"\n--- Top {args.top_n} analytes by q-value (now informative, not all zero) ---")
     print(df.sort_values("q_value")[cols_to_print].head(args.top_n).to_string(index=False))
 
-    print("\n5) Generazione grafico...")
+    print("\n5) Generating figure...")
     out_name = "fdr_pseudobulk_per_analyte.svg"
     plot_fdr(df, args.alpha, args.test, outdir, out_name=out_name)
 
-    print(f"\nFatto. Pseudo-repliche: {outdir / 'tables' / 'fdr_pseudobulk_units.csv'}")
-    print(f"Tabella: {out_path}")
-    print(f"Grafico: {outdir / 'figures' / out_name}")
+    print(f"\nDone. Pseudo-replicates: {outdir / 'tables' / 'fdr_pseudobulk_units.csv'}")
+    print(f"Table: {out_path}")
+    print(f"Figure: {outdir / 'figures' / out_name}")
 
 
 if __name__ == "__main__":

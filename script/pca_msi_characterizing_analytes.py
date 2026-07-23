@@ -1,53 +1,53 @@
 """
-Selezione finale degli analiti (m/z) caratterizzanti, combinando un criterio STATISTICO e uno
-BIOLOGICO, e visualizzazione a "dot plot" (x = analiti selezionati, y = le 4 regioni) per
-vedere a colpo d'occhio come si comporta ciascun analita caratterizzante in tutte le regioni,
-non solo in quella che lo rende significativo.
+Final selection of characterizing analytes (m/z), combining a STATISTICAL and a BIOLOGICAL
+criterion, and visualization as a "dot plot" (x = selected analytes, y = the regions) to see
+at a glance how each characterizing analyte behaves across all regions, not just in the one
+that makes it significant.
 
-Criteri di selezione (entrambi richiesti, non alternativi):
-  - STATISTICO: q-value < alpha (default 0.05) dal test per-analita SULLE PSEUDO-REPLICHE
-    (pca_msi_fdr_pseudobulk.py — numerosita' onesta, non i pixel grezzi pseudo-replicati di
-    pca_msi_fdr.py, i cui q-value sono tutti saturati a 0 e quindi inutili come filtro).
-  - BIOLOGICO (entita' dell'effetto, non solo la sua significativita'):
-      |log2 fold change| > log2fc_threshold (default 1, cioe' almeno un raddoppio/dimezzamento
-      rispetto alla media delle altre regioni — da pca_msi_region_markers.py) IN ALMENO UNA
-      regione, OPPURE eta^2-H > eta2_threshold (default 0.14, soglia convenzionale per un
-      "effetto grande" secondo Cohen, estesa a eta^2 — da pca_msi_fdr_pseudobulk.py).
+Selection criteria (both required, not alternatives):
+  - STATISTICAL: q-value < alpha (default 0.05) from the per-analyte test ON PSEUDO-REPLICATES
+    (pca_msi_fdr_pseudobulk.py — honest sample size, not the pseudo-replicated raw pixels of
+    pca_msi_fdr.py, whose q-values are all saturated at 0 and therefore useless as a filter).
+  - BIOLOGICAL (magnitude of the effect, not just its significance):
+      |log2 fold change| > log2fc_threshold (default 1, i.e. at least a doubling/halving
+      relative to the mean of the other regions — from pca_msi_region_markers.py) IN AT LEAST
+      ONE region, OR eta^2-H > eta2_threshold (default 0.14, the conventional Cohen threshold
+      for a "large effect", extended to eta^2 — from pca_msi_fdr_pseudobulk.py).
 
-Questo script NON ricalcola i test da zero: legge le tabelle gia' prodotte da
-pca_msi_fdr_pseudobulk.py e pca_msi_region_markers.py (stesso pattern gia' usato altrove nel
-progetto, es. pca_heatmap.py che legge pca_loadings_top.csv). Vanno quindi rilanciati quei due
-script PRIMA di questo, cosi' che le tabelle siano fresche (in particolare dopo aver cambiato
+This script does NOT recompute the tests from scratch: it reads the tables already produced by
+pca_msi_fdr_pseudobulk.py and pca_msi_region_markers.py (same pattern already used elsewhere in
+the project, e.g. pca_heatmap.py reading pca_loadings_top.csv). Those two scripts must
+therefore be rerun BEFORE this one, so the tables are fresh (in particular after changing
 --n-clusters).
 
-Dot plot: colore del pallino = log2FC di quell'analita in quella regione (blu = sotto la media
-delle altre regioni, rosso = sopra); dimensione del pallino = eta^2-H dell'analita (quanto la
-regione nel suo complesso spiega la varianza di quell'analita — stessa per tutte le 4 righe di
-una colonna, e' una proprieta' dell'analita, non della singola regione). Gli analiti in ascissa
-sono raggruppati per la regione che meglio li caratterizza (log2FC piu' alto), e ordinati per
-log2FC decrescente entro ciascun gruppo.
+Dot plot: dot color = that analyte's log2FC in that region (blue = below the mean of the
+other regions, red = above); dot size = the analyte's eta^2-H (how much the region as a whole
+explains that analyte's variance — the same across all rows of a column, since it's a
+property of the analyte, not of the single region). The analytes on the x-axis are grouped by
+the region that best characterizes them (highest log2FC), and ordered by decreasing log2FC
+within each group.
 
-Modalita' STEPWISE (--stepwise): su alcuni campioni tutti (o quasi tutti) gli analiti
-passano gia' il criterio statistico (q<alpha per ognuno) — in quel caso e' il solo criterio
-biologico a decidere chi entra nel dot plot, e alcuni analiti restano esclusi per un margine
-piccolo (es. log2FC 0.87 contro una soglia di 1.0). Invece di scegliere a mano soglie piu'
-permissive per tutti, --stepwise mantiene log2fc-threshold/eta2-threshold come soglia INIZIALE
-(la piu' severa, tier 0) e per ciascun analita che non la supera la abbassa a step
-(--log2fc-step, --eta2-step) fino a un massimo di --n-steps volte, senza scendere sotto un
-pavimento minimo (--min-log2fc-threshold, --min-eta2-threshold) oltre il quale l'analita resta
-escluso e viene segnalato come tale. Ogni analita selezionato porta con se' il tier/soglia che
-lo ha fatto passare (colonne 'step', 'log2fc_threshold_used', 'eta2_threshold_used' nel CSV),
-e il dot plot annota il tier accanto a ciascun m/z in ascissa, con una didascalia che elenca a
-cosa corrisponde ogni tier effettivamente usato.
+STEPWISE mode (--stepwise): on some samples, all (or nearly all) analytes already pass the
+statistical criterion (q<alpha for every one) — in that case, the biological criterion alone
+decides who enters the dot plot, and some analytes are excluded by a thin margin (e.g. log2FC
+0.87 against a threshold of 1.0). Instead of manually choosing more permissive thresholds for
+everyone, --stepwise keeps log2fc-threshold/eta2-threshold as the INITIAL threshold (the
+strictest, tier 0) and, for each analyte that doesn't clear it, lowers it in steps
+(--log2fc-step, --eta2-step) up to a maximum of --n-steps times, without going below a minimum
+floor (--min-log2fc-threshold, --min-eta2-threshold) beyond which the analyte stays excluded
+and is flagged as such. Each selected analyte carries the tier/threshold that let it in
+(columns 'step', 'log2fc_threshold_used', 'eta2_threshold_used' in the CSV), and the dot plot
+annotates the tier next to each m/z on the x-axis, with a caption listing what each tier
+actually used corresponds to.
 
-Uso:
+Usage:
     python3 pca_msi_characterizing_analytes.py
     python3 pca_msi_characterizing_analytes.py --alpha 0.05 --log2fc-threshold 1 --eta2-threshold 0.14
     python3 pca_msi_characterizing_analytes.py --stepwise --n-steps 2 --log2fc-step 0.2 --eta2-step 0.02
     python3 pca_msi_characterizing_analytes.py --config msi_config.json
 
-Richiede: pandas, numpy, matplotlib. Non modifica ne' ricalcola pca_msi_fdr_pseudobulk.py /
-pca_msi_region_markers.py: va rilanciato dopo di loro.
+Requires: pandas, numpy, matplotlib. Does not modify or recompute pca_msi_fdr_pseudobulk.py /
+pca_msi_region_markers.py: it must be rerun after them.
 """
 
 from __future__ import annotations
@@ -110,12 +110,12 @@ def select_stepwise(
     min_log2fc_threshold: float,
     min_eta2_threshold: float,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Come select_by_threshold, ma se un analita statisticamente significativo (q<alpha) non
-    supera la soglia biologica di tier 0 (log2fc_threshold/eta2_threshold, gli stessi default
-    di select_by_threshold), la soglia viene abbassata a step (di log2fc_step/eta2_step per
-    volta, fino a n_steps volte) finche' l'analita non la supera, senza scendere sotto
-    min_log2fc_threshold/min_eta2_threshold. Ritorna (selezionati, esclusi) — gli esclusi sono
-    gli analiti che restano sotto soglia anche al tier piu' permissivo consentito."""
+    """Like select_by_threshold, but if a statistically significant analyte (q<alpha) doesn't
+    clear the tier-0 biological threshold (log2fc_threshold/eta2_threshold, the same defaults
+    as select_by_threshold), the threshold is lowered in steps (by log2fc_step/eta2_step each
+    time, up to n_steps times) until the analyte clears it, without going below
+    min_log2fc_threshold/min_eta2_threshold. Returns (selected, excluded) — the excluded ones
+    are the analytes that remain below threshold even at the most permissive tier allowed."""
     candidates = merged[merged["q_value"] < alpha].copy()
 
     steps, log2fc_used, eta2_used, ok = [], [], [], []
@@ -150,9 +150,9 @@ def select_stepwise(
 
 
 def select_top_n_per_region(merged: pd.DataFrame, region_order: list[str], alpha: float, top_n: int) -> pd.DataFrame:
-    """Per ciascuna regione, i top_n m/z di cui e' 'best_region' (log2FC piu' alto li',
-    tra i 4), ordinati per q-value crescente (piu' significativi prima) — non richiede una
-    soglia sulla magnitudine (log2FC/eta2), solo che siano statisticamente significativi
+    """For each region, the top_n m/z for which it is the 'best_region' (highest log2FC there
+    among all regions), ordered by ascending q-value (most significant first) — does not
+    require a magnitude threshold (log2FC/eta2), only that they be statistically significant
     (q < alpha)."""
     candidates = merged[merged["q_value"] < alpha]
     chunks = [
@@ -213,15 +213,15 @@ def plot_dotplot(
     ax.set_ylim(-0.5, n_regions - 0.5)
     ax.invert_yaxis()
     ax.set_xlabel(
-        "m/z (analiti caratterizzanti, raggruppati per regione)"
-        + (" — (T#) = tier di soglia biologica che li ha ammessi, vedi didascalia" if has_tiers else ""),
+        "m/z (characterizing analytes, grouped by region)"
+        + (" — (T#) = biological-threshold tier that admitted them, see caption" if has_tiers else ""),
         color=INK,
     )
-    ax.set_ylabel("Regione", color=INK)
+    ax.set_ylabel("Region", color=INK)
     ax.tick_params(colors=MUTED)
     ax.set_title(
-        "Analiti caratterizzanti per regione\n"
-        "colore = log2FC vs altre regioni, dimensione = eta²-H (effetto complessivo dell'analita)",
+        "Characterizing analytes per region\n"
+        "color = log2FC vs other regions, size = eta²-H (overall effect of the analyte)",
         color=INK,
     )
 
@@ -236,9 +236,9 @@ def plot_dotplot(
         plt.scatter([], [], s=s, color=MUTED, edgecolors=INK, linewidths=0.4, label=f"{v:.2f}")
         for s, v in zip(legend_sizes, legend_vals)
     ]
-    # matplotlib non allarga automaticamente lo spazio tra le voci di legenda in base alla
-    # dimensione reale del marker: con pallini grandi si sovrappongono a meno di forzare
-    # 'labelspacing' proporzionale al diametro del pallino piu' grande (in unita' di fontsize).
+    # matplotlib does not automatically widen the spacing between legend entries based on the
+    # actual marker size: with large dots they overlap unless 'labelspacing' is forced to be
+    # proportional to the largest dot's diameter (in fontsize units).
     max_diam_pt = 2 * np.sqrt(legend_sizes.max() / np.pi)
     labelspacing = max(1.5, max_diam_pt / legend_fontsize + 0.8)
     ax.legend(
@@ -260,39 +260,39 @@ def main():
     parser.add_argument("--outdir", type=str, default="pca_output")
     parser.add_argument(
         "--config", type=str, default=None,
-        help="JSON di configurazione (vedi msi_config.example.json), solo per ricavare l'ordine delle "
-        "regioni; le tabelle di input restano quelle gia' calcolate da pca_msi_fdr_pseudobulk.py e "
+        help="Configuration JSON (see msi_config.example.json), only to derive the region order; "
+        "the input tables are still the ones already computed by pca_msi_fdr_pseudobulk.py and "
         "pca_msi_region_markers.py.",
     )
     parser.add_argument("--fdr-table", type=str, default="pca_output/tables/fdr_pseudobulk_per_analyte.csv")
     parser.add_argument("--markers-table", type=str, default="pca_output/tables/region_markers.csv")
-    parser.add_argument("--alpha", type=float, default=0.05, help="Soglia sul q-value (criterio statistico)")
-    parser.add_argument("--log2fc-threshold", type=float, default=1.0, help="Soglia su |log2FC| (criterio biologico)")
-    parser.add_argument("--eta2-threshold", type=float, default=0.14, help="Soglia su eta²-H (criterio biologico, effetto grande)")
+    parser.add_argument("--alpha", type=float, default=0.05, help="Threshold on the q-value (statistical criterion)")
+    parser.add_argument("--log2fc-threshold", type=float, default=1.0, help="Threshold on |log2FC| (biological criterion)")
+    parser.add_argument("--eta2-threshold", type=float, default=0.14, help="Threshold on eta²-H (biological criterion, large effect)")
     parser.add_argument(
         "--top-n-per-region", type=int, default=None,
-        help="Se impostato (es. 10), ignora le soglie log2FC/eta2 e seleziona invece i top-N m/z "
-        "per q-value (piu' significativi prima) tra quelli con q<alpha e 'best_region' uguale a "
-        "ciascuna regione. Default: None = usa il criterio a soglia log2FC/eta2.",
+        help="If set (e.g. 10), ignores the log2FC/eta2 thresholds and instead selects the top-N m/z "
+        "by q-value (most significant first) among those with q<alpha and 'best_region' equal to "
+        "each region. Default: None = use the log2FC/eta2 threshold criterion.",
     )
     parser.add_argument(
         "--stepwise", action="store_true",
-        help="Invece di un'unica soglia biologica fissa, parte da --log2fc-threshold/--eta2-threshold "
-        "(tier 0) e, per ogni analita statisticamente significativo che non la supera, la abbassa a "
-        "step (--log2fc-step/--eta2-step) fino a --n-steps volte, senza scendere sotto "
-        "--min-log2fc-threshold/--min-eta2-threshold. Utile quando (quasi) tutti gli analiti sono "
-        "gia' statisticamente significativi e la soglia biologica fissa taglia fuori marker di poco "
-        "sotto soglia. Incompatibile con --top-n-per-region.",
+        help="Instead of a single fixed biological threshold, starts from "
+        "--log2fc-threshold/--eta2-threshold (tier 0) and, for each statistically significant "
+        "analyte that doesn't clear it, lowers it in steps (--log2fc-step/--eta2-step) up to "
+        "--n-steps times, without going below --min-log2fc-threshold/--min-eta2-threshold. "
+        "Useful when (almost) all analytes are already statistically significant and the fixed "
+        "biological threshold cuts out markers just below it. Incompatible with --top-n-per-region.",
     )
-    parser.add_argument("--n-steps", type=int, default=2, help="[--stepwise] Numero massimo di step di allentamento")
-    parser.add_argument("--log2fc-step", type=float, default=0.2, help="[--stepwise] Riduzione di log2fc-threshold per step")
-    parser.add_argument("--eta2-step", type=float, default=0.02, help="[--stepwise] Riduzione di eta2-threshold per step")
-    parser.add_argument("--min-log2fc-threshold", type=float, default=0.1, help="[--stepwise] Pavimento minimo per log2fc-threshold")
-    parser.add_argument("--min-eta2-threshold", type=float, default=0.02, help="[--stepwise] Pavimento minimo per eta2-threshold")
+    parser.add_argument("--n-steps", type=int, default=2, help="[--stepwise] Maximum number of relaxation steps")
+    parser.add_argument("--log2fc-step", type=float, default=0.2, help="[--stepwise] log2fc-threshold reduction per step")
+    parser.add_argument("--eta2-step", type=float, default=0.02, help="[--stepwise] eta2-threshold reduction per step")
+    parser.add_argument("--min-log2fc-threshold", type=float, default=0.1, help="[--stepwise] Minimum floor for log2fc-threshold")
+    parser.add_argument("--min-eta2-threshold", type=float, default=0.02, help="[--stepwise] Minimum floor for eta2-threshold")
     args = parser.parse_args()
 
     if args.stepwise and args.top_n_per_region is not None:
-        parser.error("--stepwise e --top-n-per-region sono incompatibili: scegline uno.")
+        parser.error("--stepwise and --top-n-per-region are incompatible: choose one.")
 
     base_dir = Path(args.basedir).resolve()
     outdir = Path(args.outdir)
@@ -311,9 +311,9 @@ def main():
     if not markers_path.is_absolute():
         markers_path = base_dir / markers_path
 
-    print(f"1) Lettura {fdr_path.name} (test statistico + FDR sulle pseudo-repliche)...")
+    print(f"1) Reading {fdr_path.name} (statistical test + FDR on the pseudo-replicates)...")
     fdr_df = pd.read_csv(fdr_path)
-    print(f"   Lettura {markers_path.name} (log2FC per regione vs le altre)...")
+    print(f"   Reading {markers_path.name} (log2FC per region vs the others)...")
     markers_df = pd.read_csv(markers_path)
 
     merged = build_merged_table(fdr_df, markers_df, region_order)
@@ -322,10 +322,10 @@ def main():
     excluded = None
     if args.stepwise:
         print(
-            f"\n2) Selezione stepwise: q < {args.alpha} AND (|log2FC| > soglia OR eta²-H > soglia), "
-            f"soglia che parte da ({args.log2fc_threshold}, {args.eta2_threshold}) [tier 0] e si abbassa "
-            f"fino a {args.n_steps} volte (step {args.log2fc_step}/{args.eta2_step}, pavimento "
-            f"{args.min_log2fc_threshold}/{args.min_eta2_threshold}) per gli analiti che non passano..."
+            f"\n2) Stepwise selection: q < {args.alpha} AND (|log2FC| > threshold OR eta²-H > threshold), "
+            f"threshold starting from ({args.log2fc_threshold}, {args.eta2_threshold}) [tier 0] and lowered "
+            f"up to {args.n_steps} times (step {args.log2fc_step}/{args.eta2_step}, floor "
+            f"{args.min_log2fc_threshold}/{args.min_eta2_threshold}) for analytes that don't pass..."
         )
         selected, excluded = select_stepwise(
             merged, region_order, args.alpha, args.log2fc_threshold, args.eta2_threshold,
@@ -334,23 +334,23 @@ def main():
         )
         suffix = "stepwise"
     elif args.top_n_per_region is not None:
-        print(f"\n2) Selezione: top {args.top_n_per_region} m/z per regione per q-value (tra q < {args.alpha})...")
+        print(f"\n2) Selection: top {args.top_n_per_region} m/z per region by q-value (among q < {args.alpha})...")
         selected = select_top_n_per_region(merged, region_order, args.alpha, args.top_n_per_region)
         suffix = f"top{args.top_n_per_region}perregion"
     else:
         print(
-            f"\n2) Selezione: q < {args.alpha} AND (|log2FC| > {args.log2fc_threshold} "
+            f"\n2) Selection: q < {args.alpha} AND (|log2FC| > {args.log2fc_threshold} "
             f"OR eta²-H > {args.eta2_threshold})..."
         )
         selected = select_by_threshold(
             merged, region_order, args.alpha, args.log2fc_threshold, args.eta2_threshold
         )
         suffix = "threshold"
-    print(f"   {len(selected)}/{fdr_df['mz'].nunique()} analiti selezionati")
+    print(f"   {len(selected)}/{fdr_df['mz'].nunique()} analytes selected")
 
     if args.stepwise:
         tier_counts = selected["step"].value_counts().sort_index()
-        legend_lines = ["Soglie stepwise effettivamente usate (T# = tier):"]
+        legend_lines = ["Stepwise thresholds actually used (T# = tier):"]
         tier_rows = []
         for step in range(args.n_steps + 1):
             lf_th = round(max(args.log2fc_threshold - step * args.log2fc_step, args.min_log2fc_threshold), 6)
@@ -358,7 +358,7 @@ def main():
             count = int(tier_counts.get(float(step), 0))
             tier_rows.append({"tier": f"T{step}", "log2fc_threshold": lf_th, "eta2_threshold": eta_th, "n_analytes": count})
             if count > 0:
-                legend_lines.append(f"T{step}: log2FC>{lf_th:.2f} OR eta²>{eta_th:.3f} ({count} analiti)")
+                legend_lines.append(f"T{step}: log2FC>{lf_th:.2f} OR eta²>{eta_th:.3f} ({count} analytes)")
         n_excluded = len(excluded) if excluded is not None else 0
         tier_rows.append({
             "tier": "excluded", "log2fc_threshold": args.min_log2fc_threshold,
@@ -366,7 +366,7 @@ def main():
         })
         if n_excluded > 0:
             legend_lines.append(
-                f"Esclusi anche al tier piu' permissivo ({n_excluded}): "
+                f"Excluded even at the most permissive tier ({n_excluded}): "
                 + ", ".join(f"{mz:.3f}" for mz in excluded["mz"])
             )
         tier_legend_text = "\n".join(legend_lines)
@@ -374,30 +374,30 @@ def main():
 
         tier_summary_path = outdir / "tables" / "characterizing_analytes_stepwise_tiers.csv"
         pd.DataFrame(tier_rows).to_csv(tier_summary_path, index=False)
-        print(f"\nTabella soglie per tier: {tier_summary_path}")
+        print(f"\nPer-tier threshold table: {tier_summary_path}")
         if n_excluded > 0:
             excluded.to_csv(outdir / "tables" / "characterizing_analytes_stepwise_excluded.csv", index=False)
 
     out_path = outdir / "tables" / f"characterizing_analytes_{suffix}.csv"
     selected.to_csv(out_path, index=False)
 
-    print("\n--- Analiti selezionati, per regione caratterizzata ---")
+    print("\n--- Selected analytes, by characterized region ---")
     for region in region_order:
         sub = selected[selected["best_region"] == region]
-        print(f"\n{region} ({len(sub)} analiti):")
+        print(f"\n{region} ({len(sub)} analytes):")
         print(sub[["mz", "q_value", "effect_size", "best_region_log2fc"]].to_string(index=False))
 
     if selected.empty:
-        print("\nNessun analita soddisfa entrambi i criteri: nessun grafico generato. "
-              "Prova ad allentare le soglie (--log2fc-threshold, --eta2-threshold).")
+        print("\nNo analyte satisfies both criteria: no figure generated. "
+              "Try loosening the thresholds (--log2fc-threshold, --eta2-threshold).")
         return
 
-    print("\n3) Generazione dot plot...")
+    print("\n3) Generating dot plot...")
     out_name = f"characterizing_analytes_{suffix}_dotplot.svg"
     plot_dotplot(selected, region_order, outdir, out_name=out_name, tier_legend_text=tier_legend_text)
 
-    print(f"\nFatto. Tabella: {out_path}")
-    print(f"Grafico: {outdir / 'figures' / out_name}")
+    print(f"\nDone. Table: {out_path}")
+    print(f"Figure: {outdir / 'figures' / out_name}")
 
 
 if __name__ == "__main__":

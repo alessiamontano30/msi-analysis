@@ -1,33 +1,32 @@
 """
-Heatmap comparativa tra regioni per gli analiti (m/z) del metodo con raggruppamento
-variabile (`pca_msi_analysis.py`, 45 m/z reali, gruppi validati contro il file average).
+Comparative heatmap between regions for the analytes (m/z) from the variable-grouping method
+(`pca_msi_analysis.py`, 45 real m/z, groups validated against the average file).
 
-Di default mappa TUTTI e 45 gli m/z (non solo il sottoinsieme dei top loading PCA):
-un sottoinsieme piccolo e selezionato (es. i soli top-15 per loading PC1/PC2) puo'
-distorcere il clustering delle regioni, perche' poche righe "anomale" dominano la
-distanza tra colonne. Con tutti i 45 m/z il clustering delle regioni (colonne) e'
-molto piu' robusto e coerente con il test statistico rigoroso gia' fatto sulla PCA
-(Tukey HSD sui punteggi, vedi pca_output/tables/tukey_posthoc_per_PC.csv).
+By default maps ALL 45 m/z (not just the subset of top PCA loadings): a small, curated
+subset (e.g. just the top-15 by PC1/PC2 loading) can distort the region clustering, because
+a few "outlier" rows dominate the distance between columns. With all 45 m/z, the region
+(column) clustering is much more robust and consistent with the rigorous statistical test
+already done on the PCA (Tukey HSD on the scores, see pca_output/tables/tukey_posthoc_per_PC.csv).
 
-I 15 analiti gia' individuati come top loading PCA (pca_output/tables/pca_loadings_top.csv)
-vengono comunque evidenziati (etichetta rossa e in grassetto sull'asse m/z), per mantenere
-il collegamento visivo con il loading plot senza perdere il quadro completo.
+The 15 analytes already identified as top PCA loadings (pca_output/tables/pca_loadings_top.csv)
+are still highlighted (red, bold label on the m/z axis), to keep the visual link with the
+loading plot without losing the full picture.
 
-Valori mostrati: MEDIANA (non media), per regione, dell'intensita' autoscalata (z-score dopo
-log2) — stessa scala usata per la PCA. La mediana e' preferita alla media perche' piu' robusta
-ai pixel anomali (rumore, bordi del tessuto, saturazioni): verificato sui dati che la skewness
-post log2+autoscaling resta alta per diversi m/z (fino a ~2.4) e che per alcune celle
-media/mediana divergono abbastanza da cambiare segno (es. m/z 501.046 in R4: media=-0.23,
-mediana=+0.01). Clustering gerarchico (average linkage, distanza euclidea, coerente con
-l'autoscaling) su righe (analiti) e colonne (regioni).
+Values shown: MEDIAN (not mean), per region, of the auto-scaled intensity (z-score after
+log2) — the same scale used for PCA. The median is preferred over the mean because it is more
+robust to anomalous pixels (noise, tissue edges, saturation): verified on the data that
+skewness after log2+auto-scaling stays high for several m/z (up to ~2.4), and that for some
+cells the mean/median diverge enough to flip sign (e.g. m/z 501.046 in R4: mean=-0.23,
+median=+0.01). Hierarchical clustering (average linkage, Euclidean distance, consistent with
+the auto-scaling) on rows (analytes) and columns (regions).
 
-Uso:
-    python3 pca_heatmap.py                       # tutti i 45 m/z (default, campione pancreas)
-    python3 pca_heatmap.py --mode top --n-top 15  # solo i top loading PCA (vista precedente)
-    python3 pca_heatmap.py --config msi_config.json  # su un campione diverso (vedi
+Usage:
+    python3 pca_heatmap.py                       # all 45 m/z (default, pancreas sample)
+    python3 pca_heatmap.py --mode top --n-top 15  # only the top PCA loadings (previous view)
+    python3 pca_heatmap.py --config msi_config.json  # on a different sample (see
                                                        # msi_config.example.json)
 
-Richiede: pandas, numpy, matplotlib, seaborn (oltre a pca_msi_analysis.py nella stessa cartella).
+Requires: pandas, numpy, matplotlib, seaborn (in addition to pca_msi_analysis.py in the same folder).
 """
 
 from __future__ import annotations
@@ -50,7 +49,7 @@ from pca_msi_analysis import (
     load_run_config,
 )
 
-# Diverging pair blu<->rosso con midpoint grigio neutro (palette dataviz di riferimento)
+# Blue<->red diverging pair with a neutral grey midpoint (reference dataviz palette)
 DIVERGING_CMAP = LinearSegmentedColormap.from_list(
     "blue_gray_red", ["#2a78d6", "#f0efec", "#e34948"], N=256
 )
@@ -63,36 +62,36 @@ SURFACE = "#fcfcfb"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--basedir", type=str, default=".", help="Cartella contenente i file CSV originali")
-    parser.add_argument("--outdir", type=str, default="pca_output", help="Cartella di output (stessa del metodo PCA)")
+    parser.add_argument("--basedir", type=str, default=".", help="Folder containing the original CSV files")
+    parser.add_argument("--outdir", type=str, default="pca_output", help="Output folder (same as the PCA method)")
     parser.add_argument(
         "--config",
         type=str,
         default=None,
-        help="JSON di configurazione (vedi msi_config.example.json) per riusare lo script su un "
-        "campione diverso da questo pancreas. Senza --config, usa i default di questo campione.",
+        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
+        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument(
         "--mode",
         choices=["all", "top"],
         default="all",
-        help="'all' = tutti i 45 m/z (default, consigliato per il clustering delle regioni); "
-        "'top' = solo i top-N analiti dal loading PCA (vista focalizzata, meno robusta per il clustering)",
+        help="'all' = all 45 m/z (default, recommended for region clustering); "
+        "'top' = only the top-N analytes from the PCA loadings (focused view, less robust for clustering)",
     )
     parser.add_argument(
         "--top-loadings",
         type=str,
         default="pca_output/tables/pca_loadings_top.csv",
-        help="CSV con i top analiti dal loading PCA (colonna 'mz'), gia' generato da pca_msi_analysis.py. "
-        "Usato per selezionare le righe in modalita' 'top', e per evidenziarle in modalita' 'all'.",
+        help="CSV with the top analytes from the PCA loadings (column 'mz'), already generated by "
+        "pca_msi_analysis.py. Used to select rows in 'top' mode, and to highlight them in 'all' mode.",
     )
-    parser.add_argument("--n-top", type=int, default=15, help="Quanti analiti evidenziare/selezionare, in ordine di magnitudine")
-    parser.add_argument("--no-cluster-cols", action="store_true", help="Non clusterizzare le regioni: mantieni l'ordine originale")
+    parser.add_argument("--n-top", type=int, default=15, help="How many analytes to highlight/select, ranked by magnitude")
+    parser.add_argument("--no-cluster-cols", action="store_true", help="Do not cluster the regions: keep the original order")
     parser.add_argument(
         "--stat",
         choices=["median", "mean"],
         default="median",
-        help="Statistica di aggregazione per regione: 'median' (default, robusta agli outlier) o 'mean'",
+        help="Aggregation statistic per region: 'median' (default, robust to outliers) or 'mean'",
     )
     args = parser.parse_args()
 
@@ -103,14 +102,14 @@ def main():
     (outdir / "figures").mkdir(parents=True, exist_ok=True)
     (outdir / "tables").mkdir(parents=True, exist_ok=True)
 
-    print("1) Lettura top analiti dal loading PCA (per selezione e/o evidenziazione)...")
+    print("1) Reading top analytes from the PCA loadings (for selection and/or highlighting)...")
     top_loadings = pd.read_csv(args.top_loadings).head(args.n_top)
     top_mz_set = set(f"{mz:.3f}" for mz in top_loadings["mz"].to_numpy())
-    print(f"   {len(top_mz_set)} analiti nel loading PCA (da {args.top_loadings})")
+    print(f"   {len(top_mz_set)} analytes in the PCA loadings (from {args.top_loadings})")
 
     cfg = load_run_config(args.config, base_dir)
 
-    print("\n2) Ricostruzione matrice pixel x m/z e normalizzazione (log2 + auto-scaling)...")
+    print("\n2) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, avg_df = build_pixel_dataset(
         cfg["region_files"], cfg["average_file"], base_dir,
         gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
@@ -123,40 +122,40 @@ def main():
 
     if args.mode == "top":
         mz_col_names = [c for c in mz_cols if c in top_mz_set]
-        # mantieni l'ordine di magnitudine del file dei loading
+        # keep the magnitude order from the loadings file
         order = [f"{mz:.3f}" for mz in top_loadings["mz"].to_numpy()]
         mz_col_names = [c for c in order if c in mz_col_names]
-        title_suffix = f"top {len(mz_col_names)} analiti PCA"
+        title_suffix = f"top {len(mz_col_names)} PCA analytes"
         out_name = "heatmap_top_loadings.svg"
     else:
-        mz_col_names = mz_cols  # tutti i 45 m/z reali
-        title_suffix = f"tutti i {len(mz_col_names)} m/z"
+        mz_col_names = mz_cols  # all 45 real m/z
+        title_suffix = f"all {len(mz_col_names)} m/z"
         out_name = "heatmap_all_mz.svg"
 
-    print(f"\n3) Calcolo {args.stat} per regione (z-score) — modalita' '{args.mode}': {len(mz_col_names)} analiti...")
+    print(f"\n3) Computing {args.stat} per region (z-score) — mode '{args.mode}': {len(mz_col_names)} analytes...")
     agg_func = "median" if args.stat == "median" else "mean"
-    region_means = scaled_df.groupby("Region")[mz_col_names].agg(agg_func).T  # righe = m/z, colonne = regioni
+    region_means = scaled_df.groupby("Region")[mz_col_names].agg(agg_func).T  # rows = m/z, columns = regions
     region_means.index.name = "mz"
     data_out_name = "heatmap_data_all.csv" if args.mode == "all" else "heatmap_data_top.csv"
     region_means.to_csv(outdir / "tables" / data_out_name)
     if args.mode == "top":
         print(region_means.round(3).to_string())
     else:
-        print(region_means.round(3).head(10).to_string(), "\n   ... (troncato, vedi CSV per tutte le righe)")
+        print(region_means.round(3).head(10).to_string(), "\n   ... (truncated, see the CSV for all rows)")
 
-    print("\n4) Generazione heatmap con clustering gerarchico...")
+    print("\n4) Generating heatmap with hierarchical clustering...")
     vmax = np.abs(region_means.to_numpy()).max()
     plt.rcParams["font.family"] = "sans-serif"
 
-    # stessa palette usata nello score plot PCA, per riconoscere a colpo d'occhio i 4 cluster
+    # same palette used in the PCA score plot, to recognize the 4 clusters at a glance
     region_colors = dict(zip(cfg["region_files"].keys(), REGION_PALETTE))
     col_colors = pd.Series(
-        [region_colors[r] for r in region_means.columns], index=region_means.columns, name="Regione"
+        [region_colors[r] for r in region_means.columns], index=region_means.columns, name="Region"
     )
 
     n_rows = len(mz_col_names)
     row_h = 0.42 if args.mode == "top" else 0.22
-    annot = n_rows <= 20  # con 45 righe le celle sono troppo piccole per annotare leggibilmente
+    annot = n_rows <= 20  # with 45 rows, cells are too small to annotate legibly
 
     g = sns.clustermap(
         region_means,
@@ -179,12 +178,12 @@ def main():
         dendrogram_ratio=(0.18, 0.10),
         col_colors=col_colors,
     )
-    g.ax_heatmap.set_xlabel("Regione", color=INK)
+    g.ax_heatmap.set_xlabel("Region", color=INK)
     g.ax_heatmap.set_ylabel("m/z", color=INK)
     g.ax_heatmap.tick_params(colors=MUTED)
     plt.setp(g.ax_heatmap.get_xticklabels(), color=INK, fontsize=9)
 
-    # evidenzia (rosso, grassetto) gli m/z gia' individuati come top loading PCA
+    # highlight (red, bold) the m/z already identified as top PCA loadings
     ytick_labels = [t.get_text() for t in g.ax_heatmap.get_yticklabels()]
     plt.setp(g.ax_heatmap.get_yticklabels(), rotation=0, fontsize=9)
     for label in g.ax_heatmap.get_yticklabels():
@@ -210,11 +209,11 @@ def main():
         legend_handles.append(
             plt.Line2D([0], [0], marker="s", linestyle="", markersize=10, markerfacecolor="#e34948", markeredgecolor="none")
         )
-    legend_labels = list(region_colors.keys()) + (["", f"top {args.n_top} loading PCA"] if args.mode == "all" else [])
+    legend_labels = list(region_colors.keys()) + (["", f"top {args.n_top} PCA loadings"] if args.mode == "all" else [])
     g.figure.legend(
         legend_handles,
         legend_labels,
-        title="Cluster (regione)",
+        title="Cluster (region)",
         loc="upper left",
         bbox_to_anchor=(1.0, 0.92),
         frameon=False,
@@ -224,7 +223,7 @@ def main():
     )
 
     g.figure.suptitle(
-        f"Heatmap per regione — {title_suffix} (clustering gerarchico)",
+        f"Heatmap per region — {title_suffix} (hierarchical clustering)",
         y=1.05 if args.mode == "all" else 1.08,
         color=INK,
     )
@@ -233,8 +232,8 @@ def main():
     g.figure.savefig(out_path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
     plt.close(g.figure)
 
-    print(f"\nFatto. Heatmap salvata in: {out_path}")
-    print(f"Dati sottostanti salvati in: {outdir / 'tables' / data_out_name}")
+    print(f"\nDone. Heatmap saved to: {out_path}")
+    print(f"Underlying data saved to: {outdir / 'tables' / data_out_name}")
 
 
 if __name__ == "__main__":
