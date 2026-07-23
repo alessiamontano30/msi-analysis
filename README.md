@@ -126,3 +126,9 @@ environment.yml / requirements.txt         # dependencies (conda / pip, non-pack
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Development note
+
+Part of this package's implementation, tests, and documentation were written with the
+assistance of Claude Code (Anthropic). Every generated change was reviewed, tested against
+real and synthetic data, and validated by the human author before being incorporated.

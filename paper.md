@@ -96,5 +96,8 @@ synthetic dataset, independent of any real acquisition data.
 # Acknowledgements
 
 We thank the colleagues who provided feedback on the analysis workflow during its development.
+Part of the implementation, tests, and documentation were written with the assistance of
+Claude Code (Anthropic); every generated change was reviewed, tested against real and
+synthetic data, and validated by the human author before being incorporated into the package.
 
 # References
