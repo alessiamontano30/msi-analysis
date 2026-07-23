@@ -10,42 +10,31 @@ tags:
 authors:
   - name: Alessia Montano
     orcid: 0009-0004-7726-3930
-    affiliation: 1
+    affiliation: '1'
 affiliations:
-  - name: Università degli studi di Torino, Italy
-    index: 1
+  - index: 1
+    name: Università degli studi di Torino, Italy
 date: 23 July 2026
 bibliography: paper.bib
 ---
 
 # Summary
 
-Matrix-assisted laser desorption/ionization mass spectrometry imaging (MALDI-MSI) measures
-the intensity of hundreds of molecular species (m/z values) across thousands to hundreds of
-thousands of spatial pixels on a tissue section. A common first analysis step, often performed
-in commercial acquisition software such as SCiLS Lab, is an unsupervised segmentation of the
-tissue into spatial regions or clusters. `msi-stats` picks up from that point: given the
-per-pixel intensity matrices for each region and a shared list of nominal m/z peaks, it builds
-a reproducible statistical workflow to characterize how those regions differ from one another.
-
-The package groups the fine m/z channels exported by the acquisition software into real
-nominal peaks, applies a log2 and auto-scaling normalization, and offers principal component
-analysis (PCA) with one-way ANOVA, post-hoc Tukey HSD, and MANOVA on the resulting scores.
-Two complementary non-linear embeddings, t-SNE [@vandermaaten2008tsne] and UMAP
-[@mcinnes2018umap], are provided alongside embedding-quality diagnostics (trustworthiness,
-silhouette score) and a region-separation test on the embedding coordinates. A per-analyte
-hypothesis testing module (Kruskal-Wallis or ANOVA, with Benjamini-Hochberg false discovery
-rate correction [@benjamini1995fdr]) identifies which m/z values differ significantly between
-regions, computed both on raw pixels and on spatially-informed pseudo-replicates to guard
-against pseudo-replication inflating significance [@squair2021pseudoreplication]. A final
-module combines this statistical significance with an effect-size criterion (log2 fold change
-and eta-squared, using conventional thresholds for a "large effect" [@cohen1988statistical])
-to select "characterizing" analytes per region, visualized as a dot plot in the style used for
-marker genes in single-cell and spatial transcriptomics, together with one-vs-rest ROC/AUC
-curves quantifying each analyte's per-pixel discriminative power. Every step is exposed as a
-subcommand of a single command-line tool (`msi-stats`), with an optional Streamlit graphical
-interface that resolves dependencies between steps automatically and lets a user run the full
-pipeline, or any subset of it, without using the command line.
+Mass spectrometry imaging (MSI) is a technique that measures the abundance of hundreds of
+molecules directly on a thin slice of tissue, producing, for each molecule, an image showing
+where in the tissue it is more or less abundant. A common early analysis step is to group the
+image's pixels into a handful of spatial regions that look similar to each other — for
+example, corresponding to different tissue types or a tumor versus surrounding healthy tissue.
+The next question is usually: which molecules actually differ between these regions, and how
+confident can we be about that difference? `msi-stats` is a Python tool that answers this
+question. Given the per-pixel measurements for each region, it applies principal component
+analysis and two complementary non-linear visualization methods (t-SNE and UMAP) to check how
+distinct the regions are, runs statistical tests to find which molecules differ significantly
+between regions while correcting for the fact that neighboring pixels are not fully
+independent measurements, and highlights the molecules that best characterize each region in
+an easy-to-read plot. Every step is available both as a single command-line tool and through
+an optional point-and-click web interface, so it can be used by researchers with or without a
+programming background.
 
 # Statement of need
 
@@ -57,16 +46,19 @@ tissue biology, so treating each pixel as an independent replicate in a hypothes
 form of pseudo-replication that inflates statistical significance, an issue well documented in
 the related single-cell and spatial transcriptomics literature
 [@squair2021pseudoreplication]. Second, a linear method like PCA and non-linear embeddings
-like t-SNE or UMAP answer different questions about region separation, and the choice of
-effect-size threshold for declaring an analyte "characterizing" of a region is easy to leave
-implicit or inconsistent between analyses. `msi-stats` addresses both issues directly: its
-pseudobulk testing module aggregates pixels into spatially-local sub-clusters before testing,
-and its characterizing-analyte selection combines a significance criterion with an explicit,
-adjustable effect-size threshold, with a "stepwise" mode that documents exactly which
-threshold admitted each analyte rather than silently applying a single cutoff. The package
-targets researchers and core facilities who already perform MSI segmentation in dedicated
-acquisition software and need an open, scriptable, and testable statistical layer on top of
-that segmentation, rather than a full reimplementation of MSI preprocessing or peak-picking.
+like t-SNE [@vandermaaten2008tsne] or UMAP [@mcinnes2018umap] answer different questions about
+region separation, and the choice of effect-size threshold for declaring an analyte
+"characterizing" of a region is easy to leave implicit or inconsistent between analyses.
+`msi-stats` addresses both issues directly: its pseudobulk testing module aggregates pixels
+into spatially-local sub-clusters before testing, and its characterizing-analyte selection
+combines a significance criterion (Benjamini-Hochberg false discovery rate
+[@benjamini1995fdr]) with an explicit, adjustable effect-size threshold (log2 fold change and
+eta-squared, using conventional thresholds for a "large effect" [@cohen1988statistical]), with
+a "stepwise" mode that documents exactly which threshold admitted each analyte rather than
+silently applying a single cutoff. The package targets researchers and core facilities who
+already perform MSI segmentation in dedicated acquisition software and need an open,
+scriptable, and testable statistical layer on top of that segmentation, rather than a full
+reimplementation of MSI preprocessing or peak-picking.
 
 # State of the field
 
@@ -82,74 +74,88 @@ point rather than performing segmentation itself, and adds three things not offe
 Cardinal or the acquisition software: pseudobulk-based testing that explicitly corrects for
 pixel-level spatial pseudo-replication, a "stepwise" effect-size threshold that documents
 exactly which magnitude criterion admitted each analyte instead of applying one fixed cutoff
-silently, and a combined dot-plot/ROC-AUC visualization of characterizing analytes adapted
-from single-cell and spatial transcriptomics conventions.
+silently, and a combined dot-plot/ROC-AUC visualization of characterizing analytes, shown in
+\autoref{fig:dotplot} and adapted from the marker-gene dot plot convention popularized for
+single-cell data by Scanpy [@wolf2018scanpy], which to our knowledge has not previously been
+applied to MSI analytes. Building this as a standalone Python package, rather than
+contributing pseudobulk testing to Cardinal directly, was a deliberate choice: it lets
+`msi-stats` reuse the Python scientific stack (scikit-learn, UMAP, `fastcluster`) that its
+target users already work in, without requiring an R/Bioconductor environment alongside it,
+and it allowed the statistical workflow to be redesigned around pseudobulk testing and an
+explicit effect-size threshold from the outset, rather than retrofitted onto Cardinal's
+existing per-feature testing.
 
-# Functionality
+![Characterizing-analyte dot plot on a synthetic four-region dataset (not real acquisition
+data): dot color encodes each analyte's log2 fold change against the other regions, dot size
+encodes its eta-squared effect size. Region 4 has no analyte passing the combined significance
+and effect-size criterion, a pattern also observed in practice, where a region can be
+characterized by a broadly muted profile rather than its own up-regulated
+markers.\label{fig:dotplot}](paper/figures/characterizing_analytes_demo.png)
 
-Every analysis step is exposed as a subcommand of a single command-line tool, e.g.:
+# Software design
 
-```
-$ msi-stats characterizing-analytes --stepwise --config msi_config.json
-...
-Stepwise selection: q < 0.05 AND (|log2FC| > threshold OR eta2-H > threshold),
-threshold starting from (1.0, 0.14) [tier 0] and lowered up to 2 times for
-analytes that don't pass...
-   11/18 analytes selected
+Each analysis step (PCA, the two embeddings, the two per-analyte tests, the two heatmap
+variants, characterizing-analyte selection, and its ROC/AUC companion) is implemented as an
+independent, independently-testable module, but exposed to the user as a subcommand of a
+single `msi-stats` entry point rather than as eleven separate console scripts. This mirrors
+the subcommand design of tools like `git` or `docker`: a user only needs to discover and
+remember one command name, `--help` on any subcommand documents only that step's own options,
+and modules that build on another (e.g. UMAP reusing the pseudobulk-testing module to test
+region separation on embedding coordinates) do so through ordinary Python imports rather than
+by shelling out, keeping the dependency between steps explicit and importable outside the CLI
+as well.
 
-Stepwise thresholds actually used (T# = tier):
-T0: log2FC>1.00 OR eta2>0.140 (11 analytes)
-```
+Two further design choices were driven by measurements taken during development rather than by
+default library behavior, because MSI datasets routinely reach hundreds of thousands of
+pixels, at which point an algorithm's scaling determines whether a step is merely slow or
+simply infeasible on a researcher's own laptop. First, `scipy.cluster.hierarchy.linkage`
+computes an O(n²) pairwise distance matrix regardless of method; `fastcluster`'s
+`linkage_vector` [@mullner2013fastcluster] implements an O(n) memory algorithm for
+Euclidean-reducible methods (`ward`, `single`, `centroid`, `median`) and was measured to use
+approximately 106 MB where `scipy`'s implementation used approximately 8.2 GB, at the same
+32,000-point input, on the same machine — the difference between running on a laptop and not
+running at all. Second, UMAP [@mcinnes2018umap] was measured to scale considerably better than
+t-SNE [@vandermaaten2008tsne] at this pixel count on the same 45-dimensional synthetic
+benchmark data: approximately 77 seconds for 193,000 points versus t-SNE's approximately 5
+minutes, which is why the UMAP module defaults to using every pixel while the t-SNE module
+defaults to a configurable per-region subsample instead.
 
-This example (run on a synthetic four-region dataset, not real acquisition data) shows the
-"stepwise" mode in its simplest case, where every selected analyte already clears the default
-(tier 0) threshold; on datasets where fewer analytes clear it, the same command reports which
-looser tier admitted each remaining one, and which analytes are excluded even at the loosest
-tier allowed, rather than silently changing the threshold for the whole dataset. The resulting
-selection is rendered as the dot plot shown in \autoref{fig:dotplot}: dot color encodes each
-analyte's log2 fold change against the other regions, and dot size encodes its eta-squared
-effect size from the omnibus per-analyte test. Region 4 in this synthetic example has no
-analyte passing the combined criterion — a pattern also observed in practice, where a region
-can be characterized by a broadly muted profile rather than its own up-regulated markers.
+A third design choice concerns statistical validity rather than performance, and cuts the
+other way from the pseudobulk testing described above. The pseudobulk module is used
+everywhere a p- or q-value is reported, because treating individual pixels as independent
+replicates would inflate significance. The ROC/AUC module, by contrast, deliberately uses raw
+pixels rather than pseudobulk sub-clusters. This is not an inconsistency: AUC is a descriptive
+measure of how separable two intensity distributions are, not a hypothesis test, so the
+pseudo-replication concern that motivates pseudobulk testing for p-values does not apply to it
+in the same way. Using raw pixels also answers the practically relevant question directly — how
+well a single pixel's intensity would classify it — rather than answering it for an aggregated
+sub-cluster instead. Beyond these three choices, the package builds on NumPy
+[@harris2020numpy], pandas [@mckinney2010pandas], scikit-learn [@pedregosa2011scikit], SciPy
+[@virtanen2020scipy], statsmodels [@seabold2010statsmodels], and Matplotlib
+[@hunter2007matplotlib] for the remaining data handling, modeling, and figures.
 
-![Characterizing-analyte dot plot on a synthetic four-region dataset, produced by the command
-above.\label{fig:dotplot}](paper/figures/characterizing_analytes_demo.png)
+# Research impact statement
 
-# Implementation
-
-`msi-stats` is implemented in Python, built on the standard scientific stack: NumPy
-[@harris2020numpy] and pandas [@mckinney2010pandas] for data handling, scikit-learn
-[@pedregosa2011scikit] for PCA/t-SNE/clustering, `umap-learn` for UMAP, SciPy
-[@virtanen2020scipy] and statsmodels [@seabold2010statsmodels] for hypothesis testing,
-`fastcluster` [@mullner2013fastcluster] for exact hierarchical clustering scaled to hundreds
-of thousands of pixels, and Matplotlib [@hunter2007matplotlib] and seaborn for figures. Each
-analysis step is a self-contained module with its own argparse-based command-line interface,
-registered as a subcommand of a single dispatcher so that `--help` on any subcommand shows
-that module's own options; the same modules are also directly importable for use outside the
-CLI. The package ships an automated test suite (pytest) that exercises every subcommand
-end-to-end, in dependency order, against a small dataset generated on the fly in the SCiLS
-export format, so the tests never depend on real acquisition data and run in well under a
-minute.
-
-Two design choices were driven by measurements taken during development rather than by
-default library behavior. First, `scipy.cluster.hierarchy.linkage` computes an O(n²) pairwise
-distance matrix regardless of method, which is infeasible in memory for MSI regions with tens
-of thousands of pixels; `fastcluster`'s `linkage_vector` implements an O(n) memory algorithm
-for Euclidean-reducible methods (`ward`, `single`, `centroid`, `median`) and was measured to
-use approximately 106 MB where `scipy`'s implementation used approximately 8.2 GB, at the
-same 32,000-point input, on the same machine. Second, UMAP was measured to scale
-considerably better than t-SNE at this pixel count on the same 45-dimensional synthetic
-benchmark data: approximately 77 seconds for 193,000 points versus t-SNE's approximately
-5 minutes, which is why the UMAP module defaults to using every pixel while the t-SNE
-module defaults to a configurable per-region subsample.
-
-# Availability
-
-`msi-stats` is available under the MIT license from its GitHub repository
-[@montano2026msistats], which also hosts the test suite, the Streamlit graphical interface,
-and full usage documentation. The package can be installed directly from the repository with
-`pip`, or via a `conda` environment file that pins all dependencies to versions verified to
-resolve to precompiled binaries on both macOS and Windows.
+`msi-stats` [@montano2026msistats] is a new release (v0.1.0) and has not yet been used in a
+published study or by external groups, so realized impact cannot yet be claimed. Its near-term
+research readiness is instead evidenced by concrete, reproducible signals rather than
+aspirational ones. It is openly licensed (MIT) and installable with a single `pip`/`conda`
+command. Its automated test suite splits into two layers: fast unit tests for the core m/z
+parsing and normalization functions, and a slower end-to-end integration test that runs all
+eleven subcommands, in their documented dependency order, against a small synthetic dataset
+generated on the fly in the same format used by the acquisition software, checking that each
+step produces the expected output files before the next one runs; correctness therefore does
+not depend on access to real, unpublished acquisition data, and a change that breaks the
+interaction between two steps is caught even when no single function's own behavior changed.
+The two scalability results described above were likewise verified, not assumed, before being
+adopted as defaults. Finally, the optional Streamlit interface is itself a readiness signal
+distinct from the command-line tool: MSI researchers are not always programmers, and the
+interface exposes the same eleven subcommands with automatic dependency resolution between
+them, so the statistical rigor built into the package is not gated behind command-line
+familiarity. Together, these directly bound the package's applicability to the pixel counts
+MSI acquisition routinely produces, on ordinary laboratory hardware rather than a compute
+cluster, and give a concrete basis for other researchers to evaluate and extend the package
+rather than having to take its readiness on faith.
 
 # AI usage disclosure
 
@@ -160,5 +166,6 @@ synthetic data, and validated by the human author before being incorporated into
 # Acknowledgements
 
 We thank the colleagues who provided feedback on the analysis workflow during its development.
+This work received no dedicated funding.
 
 # References
