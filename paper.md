@@ -14,6 +14,9 @@ authors:
   - name: Gabriella Doronzo
     orcid: 0000-0002-3693-8178
     affiliation: '1'
+  - name: Alessandra Merlini
+    orcid: 0000-0002-5280-1411
+    affiliation: '1'
 affiliations:
   - index: 1
     name: Università degli studi di Torino, Italy
