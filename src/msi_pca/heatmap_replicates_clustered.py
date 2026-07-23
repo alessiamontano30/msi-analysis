@@ -1,5 +1,5 @@
 """
-Like `pca_heatmap_replicates.py`, but with a true EXACT hierarchical clustering (not
+Like the `heatmap-replicates` command, but with a true EXACT hierarchical clustering (not
 approximated) of the pixels within each region, instead of ordering by PC1 or the
 MiniBatchKMeans sub-clustering.
 
@@ -16,7 +16,7 @@ O(n^2): tested on this data, it stays at a few hundred MB even at 64,201 pixels,
 of GB with scipy. Time remains O(n^2) (about 100s for the 64,201-pixel region, ~4 minutes
 total for the 4 regions), but the constant is small (C++ implementation).
 
-Note on the method: 'average' (used in pca_heatmap.py for per-region aggregation) does NOT
+Note on the method: 'average' (used in the `heatmap` command for per-region aggregation) does NOT
 have an equivalent memory-saving algorithm in fastcluster — only single/centroid/median/ward
 have one. For an EXACT clustering of all pixels at this scale, the default is therefore 'ward'
 (minimizes within-cluster variance, Euclidean like the auto-scaling already used, standard in
@@ -24,16 +24,16 @@ the omics/mass-spectrometry literature) rather than 'average'. This is a deliber
 change compared to the project's other heatmaps, required for computational feasibility.
 
 Usage:
-    python3 pca_heatmap_replicates_clustered.py                  # ward (default)
-    python3 pca_heatmap_replicates_clustered.py --method single  # other methods available
-    python3 pca_heatmap_replicates_clustered.py --method centroid
-    python3 pca_heatmap_replicates_clustered.py --method median
-    python3 pca_heatmap_replicates_clustered.py --config msi_config.json  # on a different
-                                                                            # sample (see
-                                                                            # msi_config.example.json)
+    msi-pca heatmap-replicates-clustered                  # ward (default)
+    msi-pca heatmap-replicates-clustered --method single  # other methods available
+    msi-pca heatmap-replicates-clustered --method centroid
+    msi-pca heatmap-replicates-clustered --method median
+    msi-pca heatmap-replicates-clustered --config msi_config.json  # on a different
+                                                                     # sample (see
+                                                                     # msi_config.example.json)
 
-Requires: fastcluster, pandas, numpy, matplotlib, scipy (in addition to pca_msi_analysis.py and
-pca_heatmap_replicates.py in the same folder, whose functions it reuses without modifying them).
+Requires: fastcluster, pandas, numpy, matplotlib, scipy. Reuses functions from the `analysis`
+and `heatmap_replicates` modules without modifying them.
 """
 
 from __future__ import annotations
@@ -47,12 +47,12 @@ import pandas as pd
 import fastcluster
 from scipy.cluster.hierarchy import leaves_list
 
-from pca_msi_analysis import (
+from .analysis import (
     build_pixel_dataset,
     preprocess,
     load_run_config,
 )
-from pca_heatmap_replicates import plot_replicate_heatmap
+from .heatmap_replicates import plot_replicate_heatmap
 
 
 def order_by_true_clustering(

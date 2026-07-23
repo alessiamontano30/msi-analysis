@@ -35,13 +35,18 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 ```bash
 conda env create -f environment.yml
 conda activate msi-pca
+pip install -e .
 ```
 
-Alternatively, with an existing Python environment:
+This installs the `msi-pca` package and its `msi-pca` command-line tool. Two optional
+extras are available if you need them:
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[gui]"   # + Streamlit, for pipeline_app.py
+pip install -e ".[dev]"   # + pytest, for the test suite
 ```
+
+Without conda, `pip install -e .` alone will pull in the core dependencies from PyPI.
 
 ## Preparing your data
 
@@ -68,29 +73,28 @@ downloadable tables and figures at the end.
 
 ## Usage — command line
 
-The scripts live in `script/` and are run with `--config` pointing to your configuration file.
-Recommended order (the first four produce the core outputs; the rest are complementary
+Run these from the project's root folder (the same folder as your `msi_config.json` and data
+files). Recommended order (the first four produce the core outputs; the rest are complementary
 analyses, mostly independent of each other):
 
 ```bash
-cd script
-python3 pca_msi_analysis.py --basedir .. --config ../msi_config.json
-python3 pca_heatmap.py --basedir .. --config ../msi_config.json
-python3 pca_heatmap_replicates.py --basedir .. --config ../msi_config.json
-python3 pca_heatmap_replicates_clustered.py --basedir .. --config ../msi_config.json
-python3 pca_msi_tsne.py --basedir .. --config ../msi_config.json
-python3 pca_msi_umap.py --basedir .. --config ../msi_config.json
-python3 pca_msi_fdr.py --basedir .. --config ../msi_config.json
-python3 pca_msi_fdr_pseudobulk.py --basedir .. --config ../msi_config.json
-python3 pca_msi_region_markers.py --basedir .. --config ../msi_config.json
-python3 pca_msi_characterizing_analytes.py --basedir .. --config ../msi_config.json --stepwise
-python3 pca_msi_characterizing_analytes_roc.py --basedir .. --config ../msi_config.json
+msi-pca analyze --config msi_config.json
+msi-pca heatmap --config msi_config.json
+msi-pca heatmap-replicates --config msi_config.json
+msi-pca heatmap-replicates-clustered --config msi_config.json
+msi-pca tsne --config msi_config.json
+msi-pca umap --config msi_config.json
+msi-pca fdr --config msi_config.json
+msi-pca fdr-pseudobulk --config msi_config.json
+msi-pca region-markers --config msi_config.json
+msi-pca characterizing-analytes --config msi_config.json --stepwise
+msi-pca characterizing-analytes-roc --config msi_config.json
 ```
 
-`pca_msi_characterizing_analytes.py` and `pca_msi_characterizing_analytes_roc.py` depend on
-the outputs of `pca_msi_fdr_pseudobulk.py` and `pca_msi_region_markers.py` (read from CSV, not
-recomputed) — rerun them afterwards if you change upstream parameters. Every script accepts
-`--help` for the full list of options.
+`characterizing-analytes` and `characterizing-analytes-roc` depend on the outputs of
+`fdr-pseudobulk` and `region-markers` (read from CSV, not recomputed) — rerun them afterwards
+if you change upstream parameters. Run `msi-pca` on its own to list every available command,
+and `msi-pca <command> --help` for that command's full list of options.
 
 Output: tables in `pca_output/tables/`, figures in `pca_output/figures/`.
 
@@ -105,17 +109,18 @@ pytest tests/
 ```
 
 It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`) and a
-full end-to-end run of all 11 scripts in their dependency order
+full end-to-end run of all 11 CLI commands in their dependency order
 (`tests/test_pipeline_integration.py`).
 
 ## Repository structure
 
 ```
-script/                                    # the 11 pipeline scripts
-tests/                                      # automated test suite (synthetic data)
+src/msi_pca/                               # the installable package (11 modules + CLI dispatcher)
+tests/                                     # automated test suite (synthetic data)
 pipeline_app.py                            # graphical interface (Streamlit)
+pyproject.toml                             # package metadata, dependencies, `msi-pca` entry point
 msi_config.example.json                    # configuration template to copy
-environment.yml / requirements.txt         # dependencies
+environment.yml / requirements.txt         # dependencies (conda / pip, non-package installs)
 ```
 
 ## License

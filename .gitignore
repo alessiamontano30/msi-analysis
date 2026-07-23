@@ -17,6 +17,11 @@ __pycache__/
 *.pyo
 .pytest_cache/
 
+# Packaging build artifacts (from `pip install -e .` / `python -m build`)
+*.egg-info/
+build/
+dist/
+
 # OS
 .DS_Store
 Thumbs.db

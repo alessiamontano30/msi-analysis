@@ -1,10 +1,10 @@
 """
 m/z x pixel heatmap WITHOUT per-region aggregation (no median/mean): each pixel stays an
-individual column. Extends `pca_heatmap.py` (which instead collapses each region to a single
+individual column. Extends the `heatmap` command (which instead collapses each region to a single
 column) for anyone who needs to see all the raw replicates, not a summary.
 
 Scale of the problem: the 4 regions have 28,721 / 44,664 / 55,511 / 64,201 pixels respectively
-(~193,097 total). Classic hierarchical clustering on the columns (as `pca_heatmap.py` does on
+(~193,097 total). Classic hierarchical clustering on the columns (as the `heatmap` command does on
 the 4 aggregated columns) requires an O(n^2) pairwise distance matrix: for the largest region,
 that would need over 16 GB just for the distances — not feasible. Because of this, the columns
 are NOT clustered; they are instead ORDERED within each region using two alternative methods,
@@ -33,14 +33,14 @@ Note on resolution: at print/screen sizes it's not possible to show ~193,000 col
 data, but multiple pixel-columns get compressed into each column of the final image.
 
 Usage:
-    python3 pca_heatmap_replicates.py                          # both methods (default)
-    python3 pca_heatmap_replicates.py --order-method pc1
-    python3 pca_heatmap_replicates.py --order-method kmeans --n-clusters 50
-    python3 pca_heatmap_replicates.py --config msi_config.json  # on a different sample (see
-                                                                  # msi_config.example.json)
+    msi-pca heatmap-replicates                          # both methods (default)
+    msi-pca heatmap-replicates --order-method pc1
+    msi-pca heatmap-replicates --order-method kmeans --n-clusters 50
+    msi-pca heatmap-replicates --config msi_config.json  # on a different sample (see
+                                                           # msi_config.example.json)
 
-Requires: pandas, numpy, matplotlib, scikit-learn, scipy (in addition to pca_msi_analysis.py in
-the same folder). Does not modify or overwrite `pca_heatmap.py`.
+Requires: pandas, numpy, matplotlib, scikit-learn, scipy. Does not modify or overwrite
+the `heatmap` command.
 """
 
 from __future__ import annotations
@@ -59,14 +59,14 @@ from matplotlib.cm import ScalarMappable
 from sklearn.cluster import MiniBatchKMeans
 from scipy.cluster.hierarchy import linkage, leaves_list
 
-from pca_msi_analysis import (
+from .analysis import (
     REGION_PALETTE,
     build_pixel_dataset,
     preprocess,
     load_run_config,
 )
 
-# Same visual identity as pca_heatmap.py
+# Same visual identity as the `heatmap` command
 DIVERGING_CMAP = LinearSegmentedColormap.from_list(
     "blue_gray_red", ["#2a78d6", "#f0efec", "#e34948"], N=256
 )
@@ -99,7 +99,7 @@ def order_by_kmeans(
         k = max(2, min(n_clusters, len(idx) // 50))
         # On macOS with "Accelerate" BLAS, MiniBatchKMeans' internal matmul produces spurious
         # warnings (divide by zero / overflow) without corrupting the result — the same
-        # harmless bug already documented for PCA in pca_msi_analysis.py (verified: centroids
+        # harmless bug already documented for PCA in the `analyze` command (verified: centroids
         # have no NaN/Inf, all clusters are populated).
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=RuntimeWarning, module="sklearn")

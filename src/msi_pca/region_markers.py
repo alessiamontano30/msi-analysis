@@ -4,7 +4,7 @@ intensity much higher there than in all the other regions combined — not just 
 among the values", but how specific they are to that region.
 
 Uses the per-region average intensities already present in the average file (reg seg
-tutte_average.csv, the same source pca_msi_analysis.py uses for 'region_highest_avg_intensity'
+tutte_average.csv, the same source the `analyze` command uses for 'region_highest_avg_intensity'
 in the loadings), not the raw pixel x m/z matrices: much faster, no need to re-read the huge
 per-region CSVs, since the average already precomputed by SCiLS is enough here.
 
@@ -15,15 +15,15 @@ others combined — different (and stricter) from simply "it's the maximum among
 which can happen even with minimal differences between regions.
 
 For the statistical rigor (p/q-value, effect size) of a single m/z, cross-reference with
-pca_output/tables/fdr_per_analyte.csv (pca_msi_fdr.py) — here only the direction and magnitude
-of the per-region specificity are examined, not significance.
+pca_output/tables/fdr_per_analyte.csv (the `fdr` command) — here only the direction and
+magnitude of the per-region specificity are examined, not significance.
 
 Usage:
-    python3 pca_msi_region_markers.py
-    python3 pca_msi_region_markers.py --top-n 10
-    python3 pca_msi_region_markers.py --config msi_config.json
+    msi-pca region-markers
+    msi-pca region-markers --top-n 10
+    msi-pca region-markers --config msi_config.json
 
-Requires: pandas, numpy, matplotlib (in addition to pca_msi_analysis.py in the same folder).
+Requires: pandas, numpy, matplotlib.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from pca_msi_analysis import (
+from .analysis import (
     REGION_PALETTE,
     load_average_file,
     load_run_config,

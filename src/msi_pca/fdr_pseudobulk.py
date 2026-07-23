@@ -1,17 +1,17 @@
 """
-Like `pca_msi_fdr.py`, but testing regions on PSEUDO-REPLICATES instead of raw pixels.
+Like the `fdr` command, but testing regions on PSEUDO-REPLICATES instead of raw pixels.
 
 Why this is needed: pixels within the same region are NOT independent observations — adjacent
 pixels share the same local biology (spatial autocorrelation). Treating ~193,000 pixels as
-193,000 independent replicates (as `pca_msi_fdr.py` does) is textbook pseudo-replication: it
+193,000 independent replicates (as the `fdr` command does) is textbook pseudo-replication: it
 artificially inflates the test's sample size, collapsing the p-value/q-value to 0 even for
-biologically irrelevant differences (verified: ALL 45 q-values from `pca_msi_fdr.py` are
+biologically irrelevant differences (verified: ALL 45 q-values from the `fdr` command are
 exactly 0.0 in double precision).
 
 Standard solution in the omics/spatial literature ("pseudobulk" analysis): instead of the
 single pixel, the statistical unit becomes a sub-cluster of similar pixels within the region —
-here, the 50 mini-clusters per region already computed with MiniBatchKMeans in
-`pca_heatmap_replicates.py` (same setting, updated from 40 to 50, already validated by the
+here, the 50 mini-clusters per region already computed with MiniBatchKMeans in the
+`heatmap-replicates` command (same setting, updated from 40 to 50, already validated by the
 commissioner as "N ROIs inside the general ROI"). For each of the 50 sub-clusters per region,
 a single value is computed (median, as in the heatmaps, for consistency with the already
 validated methodology) for each m/z: the per-analyte test (Kruskal-Wallis/ANOVA + FDR) then
@@ -20,14 +20,13 @@ compares the 4 regions on these ~200 aggregated values (50 per region), not on 1
 saturating to zero.
 
 Usage:
-    python3 pca_msi_fdr_pseudobulk.py
-    python3 pca_msi_fdr_pseudobulk.py --n-clusters 50 --stat median
-    python3 pca_msi_fdr_pseudobulk.py --test anova
-    python3 pca_msi_fdr_pseudobulk.py --config msi_config.json
+    msi-pca fdr-pseudobulk
+    msi-pca fdr-pseudobulk --n-clusters 50 --stat median
+    msi-pca fdr-pseudobulk --test anova
+    msi-pca fdr-pseudobulk --config msi_config.json
 
-Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib (in addition to
-pca_msi_analysis.py and pca_msi_fdr.py in the same folder, whose functions it reuses without
-modifying them).
+Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib. Reuses functions from
+the `analysis` and `fdr` modules without modifying them.
 """
 
 from __future__ import annotations
@@ -40,12 +39,12 @@ import numpy as np
 import pandas as pd
 from sklearn.cluster import MiniBatchKMeans
 
-from pca_msi_analysis import (
+from .analysis import (
     build_pixel_dataset,
     preprocess,
     load_run_config,
 )
-from pca_msi_fdr import per_analyte_test, annotate_with_average, plot_fdr
+from .fdr import per_analyte_test, annotate_with_average, plot_fdr
 
 
 def build_pseudobulk(
@@ -129,7 +128,7 @@ def main():
     n_sig = int(df["significant"].sum())
     print(f"   {n_sig}/{len(df)} analytes significant at q < {args.alpha}")
     print(f"   q-value: min={df['q_value'].min():.3g}  max={df['q_value'].max():.3g}  "
-          f"(in pca_msi_fdr.py, on raw pixels, they were all exactly 0.0)")
+          f"(with the 'fdr' command, on raw pixels, they were all exactly 0.0)")
 
     out_path = outdir / "tables" / "fdr_pseudobulk_per_analyte.csv"
     df.to_csv(out_path, index=False)

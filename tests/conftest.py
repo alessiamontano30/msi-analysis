@@ -1,9 +1,9 @@
 """
 Shared pytest fixtures: builds a small SYNTHETIC MSI dataset (not real data) that mimics the
-SCiLS Lab export format used by script/pca_msi_analysis.py, so the pipeline can be exercised
-end-to-end in seconds instead of minutes.
+SCiLS Lab export format used by msi_pca.analysis, so the pipeline can be exercised end-to-end
+in seconds instead of minutes.
 
-Format notes (must match what script/pca_msi_analysis.py expects):
+Format notes (must match what msi_pca.analysis expects):
   - Region file: a couple of leading comment lines, then a header row "m/z;<fine_mz_1>;...",
     then one data row per pixel: "<spot_id>;<intensity_1>;...". Read with index_col=0, so the
     first column becomes the pixel/spot index and the remaining headers are the fine m/z
@@ -20,18 +20,11 @@ MiniBatchKMeans/t-SNE/UMAP/fastcluster to run without special-casing.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-
-# The pipeline scripts are standalone modules (not an installed package) that import each
-# other assuming script/ is on sys.path (exactly how pipeline_app.py and the CLI usage in
-# README.md run them: cwd=script/). Adding it once here lets every test file just
-# `import pca_msi_analysis` directly.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "script"))
 
 REGION_LABELS = ["R1_test1", "R2_test2", "R3_test3"]
 REGION_TOKENS = ["test1", "test2", "test3"]  # embedded in file names, matched by region_markers.py
@@ -126,8 +119,3 @@ def synthetic_dataset(tmp_path_factory) -> dict:
         "n_peaks": n_peaks,
         "nominal_mz": NOMINAL_MZ,
     }
-
-
-@pytest.fixture(scope="session")
-def script_dir() -> Path:
-    return Path(__file__).resolve().parent.parent / "script"

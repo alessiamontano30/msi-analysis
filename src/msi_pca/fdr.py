@@ -2,7 +2,7 @@
 Per-analyte statistical test (for each of the 45 m/z) between regions, with multiple-testing
 correction via False Discovery Rate (Benjamini-Hochberg) -> q-value.
 
-Why this is needed, in addition to what's already done in pca_msi_analysis.py: the PCA
+Why this is needed, in addition to what's already done in the `analyze` command: the PCA
 loadings identify the analytes that weigh most on region separation, but they are not a
 hypothesis test — they don't give a p-value per analyte. Here instead each of the 45 m/z is
 tested EXPLICITLY, separately, to see whether its (scaled) intensity differs between regions
@@ -19,16 +19,15 @@ log2+auto-scaling remains high for several m/z (up to ~2.4) — the median is al
 over the mean for the same reason in the heatmaps. Kruskal-Wallis compares distributions via
 ranks and is more robust to long tails/outlier pixels than an ANOVA on the raw (scaled)
 values. --test anova remains available for those who prefer to stay consistent with the ANOVA
-already used on the PCA scores in pca_msi_analysis.py.
+already used on the PCA scores in the `analyze` command.
 
 Usage:
-    python3 pca_msi_fdr.py                          # Kruskal-Wallis + FDR (default)
-    python3 pca_msi_fdr.py --test anova
-    python3 pca_msi_fdr.py --alpha 0.01
-    python3 pca_msi_fdr.py --config msi_config.json  # on a different sample
+    msi-pca fdr                          # Kruskal-Wallis + FDR (default)
+    msi-pca fdr --test anova
+    msi-pca fdr --alpha 0.01
+    msi-pca fdr --config msi_config.json  # on a different sample
 
-Requires: pandas, numpy, scipy, statsmodels, matplotlib (in addition to pca_msi_analysis.py in
-the same folder, whose functions it reuses without modifying it).
+Requires: pandas, numpy, scipy, statsmodels, matplotlib.
 """
 
 from __future__ import annotations
@@ -44,7 +43,7 @@ import matplotlib.pyplot as plt
 from scipy import stats
 from statsmodels.stats.multitest import multipletests
 
-from pca_msi_analysis import (
+from .analysis import (
     build_pixel_dataset,
     preprocess,
     load_run_config,

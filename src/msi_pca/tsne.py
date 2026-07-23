@@ -1,6 +1,6 @@
 """
 t-SNE (non-linear 2D embedding) on the pixels of the same MSI dataset used by
-`pca_msi_analysis.py` — same pixel x m/z matrix, same normalization (log2 + auto-scaling), to
+the `analyze` command — same pixel x m/z matrix, same normalization (log2 + auto-scaling), to
 compare region separation with a non-linear method instead of PCA alone (which assumes linear
 separation between regions).
 
@@ -12,23 +12,22 @@ pixels: ~5 minutes, ~2.7 GB RAM — feasible in full on this machine (24 GB). Be
 unlike the per-pixel heatmaps, the default here uses ALL pixels, not a subsample.
 --max-points-per-region is still available for a faster run (stratified subsampling per
 region, the same approach already used for rendering the PCA score plot in
-pca_msi_analysis.py).
+the `analyze` command).
 
 Interpretive note: unlike PCA, distances in t-SNE space are not directly proportional to
 distances in the original space (t-SNE mainly preserves local neighborhood structure, not
 global distances) — useful to see whether clusters are well separated/compact even in a
 non-linear sense, but should NOT be used for quantitative statements like "region X is Y times
 farther than region Z" (for that, the statistics already done on PCA remain valid: ANOVA/Tukey
-HSD/MANOVA in pca_msi_analysis.py).
+HSD/MANOVA in the `analyze` command).
 
 Usage:
-    python3 pca_msi_tsne.py                                   # all pixels (default)
-    python3 pca_msi_tsne.py --max-points-per-region 4000       # faster subsample
-    python3 pca_msi_tsne.py --perplexity 50
-    python3 pca_msi_tsne.py --config msi_config.json            # on a different sample
+    msi-pca tsne                                   # all pixels (default)
+    msi-pca tsne --max-points-per-region 4000       # faster subsample
+    msi-pca tsne --perplexity 50
+    msi-pca tsne --config msi_config.json            # on a different sample
 
-Requires: pandas, numpy, scikit-learn, matplotlib (in addition to pca_msi_analysis.py in the
-same folder, whose functions it reuses without modifying it).
+Requires: pandas, numpy, scikit-learn, matplotlib.
 """
 
 from __future__ import annotations
@@ -44,7 +43,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE
 
-from pca_msi_analysis import (
+from .analysis import (
     REGION_PALETTE,
     build_pixel_dataset,
     preprocess,

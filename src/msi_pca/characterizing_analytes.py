@@ -6,17 +6,17 @@ that makes it significant.
 
 Selection criteria (both required, not alternatives):
   - STATISTICAL: q-value < alpha (default 0.05) from the per-analyte test ON PSEUDO-REPLICATES
-    (pca_msi_fdr_pseudobulk.py — honest sample size, not the pseudo-replicated raw pixels of
-    pca_msi_fdr.py, whose q-values are all saturated at 0 and therefore useless as a filter).
+    (the `fdr-pseudobulk` command — honest sample size, not the pseudo-replicated raw pixels of
+    the `fdr` command, whose q-values are all saturated at 0 and therefore useless as a filter).
   - BIOLOGICAL (magnitude of the effect, not just its significance):
       |log2 fold change| > log2fc_threshold (default 1, i.e. at least a doubling/halving
-      relative to the mean of the other regions — from pca_msi_region_markers.py) IN AT LEAST
-      ONE region, OR eta^2-H > eta2_threshold (default 0.14, the conventional Cohen threshold
-      for a "large effect", extended to eta^2 — from pca_msi_fdr_pseudobulk.py).
+      relative to the mean of the other regions — from the `region-markers` command) IN AT
+      LEAST ONE region, OR eta^2-H > eta2_threshold (default 0.14, the conventional Cohen
+      threshold for a "large effect", extended to eta^2 — from the `fdr-pseudobulk` command).
 
 This script does NOT recompute the tests from scratch: it reads the tables already produced by
-pca_msi_fdr_pseudobulk.py and pca_msi_region_markers.py (same pattern already used elsewhere in
-the project, e.g. pca_heatmap.py reading pca_loadings_top.csv). Those two scripts must
+the `fdr-pseudobulk` and `region-markers` commands (same pattern already used elsewhere in the
+project, e.g. the `heatmap` command reading pca_loadings_top.csv). Those two commands must
 therefore be rerun BEFORE this one, so the tables are fresh (in particular after changing
 --n-clusters).
 
@@ -41,13 +41,13 @@ annotates the tier next to each m/z on the x-axis, with a caption listing what e
 actually used corresponds to.
 
 Usage:
-    python3 pca_msi_characterizing_analytes.py
-    python3 pca_msi_characterizing_analytes.py --alpha 0.05 --log2fc-threshold 1 --eta2-threshold 0.14
-    python3 pca_msi_characterizing_analytes.py --stepwise --n-steps 2 --log2fc-step 0.2 --eta2-step 0.02
-    python3 pca_msi_characterizing_analytes.py --config msi_config.json
+    msi-pca characterizing-analytes
+    msi-pca characterizing-analytes --alpha 0.05 --log2fc-threshold 1 --eta2-threshold 0.14
+    msi-pca characterizing-analytes --stepwise --n-steps 2 --log2fc-step 0.2 --eta2-step 0.02
+    msi-pca characterizing-analytes --config msi_config.json
 
-Requires: pandas, numpy, matplotlib. Does not modify or recompute pca_msi_fdr_pseudobulk.py /
-pca_msi_region_markers.py: it must be rerun after them.
+Requires: pandas, numpy, matplotlib. Does not modify or recompute the `fdr-pseudobulk` /
+`region-markers` commands' output: it must be rerun after them.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.cm import ScalarMappable
 
-from pca_msi_analysis import load_run_config
+from .analysis import load_run_config
 
 DIVERGING_CMAP = LinearSegmentedColormap.from_list(
     "blue_gray_red", ["#2a78d6", "#f0efec", "#e34948"], N=256
@@ -265,8 +265,8 @@ def main():
     parser.add_argument(
         "--config", type=str, default=None,
         help="Configuration JSON (see msi_config.example.json), only to derive the region order; "
-        "the input tables are still the ones already computed by pca_msi_fdr_pseudobulk.py and "
-        "pca_msi_region_markers.py.",
+        "the input tables are still the ones already computed by the 'fdr-pseudobulk' and "
+        "'region-markers' commands.",
     )
     parser.add_argument("--fdr-table", type=str, default="pca_output/tables/fdr_pseudobulk_per_analyte.csv")
     parser.add_argument("--markers-table", type=str, default="pca_output/tables/region_markers.csv")

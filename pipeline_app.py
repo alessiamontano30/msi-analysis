@@ -1,19 +1,20 @@
 """
-Streamlit interface for running the MSI pipeline (the scripts in script/) without having to
-remember the execution order or the command-line flags.
+Streamlit interface for running the MSI pipeline (the msi-pca package's CLI subcommands)
+without having to remember the execution order or the command-line flags.
 
-Does NOT modify or replace any existing script: each step is launched as a separate
-subprocess (python3 script/<name>.py --basedir ... --outdir ... --config ...), exactly as you
-would run it by hand from the terminal. Dependencies between steps (e.g. "Characterizing
-analytes" requires "FDR pseudobulk" and "Region markers" first) are resolved and ordered
-automatically: you can check just the final output you need, and the required upstream steps
-are added on their own.
+Does NOT reimplement any pipeline logic: each step is launched as a separate subprocess
+(python -m msi_pca.cli <command> --basedir ... --outdir ... --config ...), exactly the same
+CLI a user would run by hand from the terminal (see README.md). Dependencies between steps
+(e.g. "Characterizing analytes" requires "FDR pseudobulk" and "Region markers" first) are
+resolved and ordered automatically: you can check just the final output you need, and the
+required upstream steps are added on their own.
 
-Usage (terminal, with the conda environment already active):
+Usage (terminal, with the conda environment already active and the package installed via
+`pip install -e .`):
     streamlit run pipeline_app.py
 
-Requires: streamlit (in addition to the individual scripts' dependencies, already listed in
-requirements.txt / environment.yml).
+Requires: streamlit (in addition to msi-pca's own dependencies, already listed in
+requirements.txt / environment.yml / pyproject.toml).
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ import pandas as pd
 import streamlit as st
 
 BASE_DIR = Path(__file__).resolve().parent
-SCRIPT_DIR = BASE_DIR / "script"
 
 st.set_page_config(page_title="MSI Pipeline", layout="wide")
 st.title("MSI Pipeline — orchestrator")
@@ -67,63 +67,63 @@ else:
     )
 
 # ----------------------------------------------------------------------------
-# Step definitions (id -> script, dependencies, and options exposed in the UI)
+# Step definitions (id -> msi-pca CLI subcommand, dependencies, and options exposed in the UI)
 # ----------------------------------------------------------------------------
 
 STEPS: dict[str, dict] = {
     "pca": {
         "label": "PCA + statistics (ANOVA/Tukey/MANOVA)",
-        "script": "pca_msi_analysis.py",
+        "command": "analyze",
         "requires": [],
     },
     "heatmap": {
         "label": "Aggregated heatmap per region",
-        "script": "pca_heatmap.py",
+        "command": "heatmap",
         "requires": ["pca"],
     },
     "heatmap_replicates": {
         "label": "Per-pixel/replicate heatmap",
-        "script": "pca_heatmap_replicates.py",
+        "command": "heatmap-replicates",
         "requires": ["pca"],
     },
     "heatmap_replicates_clustered": {
         "label": "Heatmap with exact clustering (fastcluster)",
-        "script": "pca_heatmap_replicates_clustered.py",
+        "command": "heatmap-replicates-clustered",
         "requires": ["pca"],
     },
     "tsne": {
         "label": "t-SNE",
-        "script": "pca_msi_tsne.py",
+        "command": "tsne",
         "requires": [],
     },
     "umap": {
         "label": "UMAP + associated statistics (trustworthiness/silhouette/separation)",
-        "script": "pca_msi_umap.py",
+        "command": "umap",
         "requires": [],
     },
     "fdr": {
         "label": "Per-analyte test on raw pixels + FDR",
-        "script": "pca_msi_fdr.py",
+        "command": "fdr",
         "requires": [],
     },
     "fdr_pseudobulk": {
         "label": "Per-analyte test on pseudo-replicates + FDR (recommended)",
-        "script": "pca_msi_fdr_pseudobulk.py",
+        "command": "fdr-pseudobulk",
         "requires": [],
     },
     "region_markers": {
         "label": "Region markers (log2FC vs the rest)",
-        "script": "pca_msi_region_markers.py",
+        "command": "region-markers",
         "requires": [],
     },
     "characterizing_analytes": {
         "label": "Characterizing analytes + dot plot",
-        "script": "pca_msi_characterizing_analytes.py",
+        "command": "characterizing-analytes",
         "requires": ["fdr_pseudobulk", "region_markers"],
     },
     "roc": {
         "label": "ROC/AUC on the characterizing analytes",
-        "script": "pca_msi_characterizing_analytes_roc.py",
+        "command": "characterizing-analytes-roc",
         "requires": ["characterizing_analytes"],
     },
 }
@@ -225,7 +225,7 @@ if run_clicked:
         step = STEPS[step_id]
         st.markdown(f"### {step['label']}")
         cmd = [
-            sys.executable, str(SCRIPT_DIR / step["script"]),
+            sys.executable, "-m", "msi_pca.cli", step["command"],
             "--basedir", str(BASE_DIR), "--outdir", str(outdir_path), "--config", str(config_path),
         ] + extra_args.get(step_id, [])
         st.code(" ".join(cmd), language="bash")
@@ -233,7 +233,7 @@ if run_clicked:
         log_placeholder = st.empty()
         buffer = ""
         proc = subprocess.Popen(
-            cmd, cwd=SCRIPT_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
         )
         for line in proc.stdout:
             buffer += line
@@ -241,10 +241,10 @@ if run_clicked:
         proc.wait()
 
         if proc.returncode != 0:
-            st.error(f"'{step['script']}' exited with an error (code {proc.returncode}). Pipeline stopped.")
+            st.error(f"'msi-pca {step['command']}' exited with an error (code {proc.returncode}). Pipeline stopped.")
             failed = True
             break
-        st.success(f"'{step['script']}' completed.")
+        st.success(f"'msi-pca {step['command']}' completed.")
 
     if not failed:
         st.balloons()

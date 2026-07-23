@@ -1,6 +1,6 @@
 """
-ROC curves + AUC for the characterizing analytes already selected by
-`pca_msi_characterizing_analytes.py` (in any of its modes: threshold, stepwise, or
+ROC curves + AUC for the characterizing analytes already selected by the
+`characterizing-analytes` command (in any of its modes: threshold, stepwise, or
 top-N-per-region) — for each analyte, how well its (scaled, log2+auto-scaling) intensity
 discriminates the region that best characterizes it ("best_region") from the rest
 ("one-vs-rest"), pixel by pixel.
@@ -13,20 +13,19 @@ AUC=1.0 means perfect separation (no overlap), AUC=0.5 means no discriminative p
 distributions are indistinguishable based on this analyte alone). Same logic as ROC curves for
 a single marker in clinical diagnostics (e.g. Scanpy/scikit-learn for gene markers).
 
-Unlike the significance test (pca_msi_fdr_pseudobulk.py), this uses RAW PIXELS, not
+Unlike the significance test (the `fdr-pseudobulk` command), this uses RAW PIXELS, not
 pseudo-replicates: AUC is a descriptive measure of separability, not a hypothesis test, so the
 pseudo-replication problem (which artificially inflates a test's significance) doesn't apply
 the same way — if anything, the practical question ("how well would I classify ONE pixel by
 looking at this m/z") is precisely about individual pixels.
 
 Usage:
-    python3 pca_msi_characterizing_analytes_roc.py
-    python3 pca_msi_characterizing_analytes_roc.py --analytes-table pca_output/tables/characterizing_analytes_threshold.csv
-    python3 pca_msi_characterizing_analytes_roc.py --config msi_config.json
+    msi-pca characterizing-analytes-roc
+    msi-pca characterizing-analytes-roc --analytes-table pca_output/tables/characterizing_analytes_threshold.csv
+    msi-pca characterizing-analytes-roc --config msi_config.json
 
-Requires: pandas, numpy, scikit-learn, matplotlib (in addition to pca_msi_analysis.py in the
-same folder, whose functions it reuses without modifying it). Must be run AFTER
-pca_msi_characterizing_analytes.py (reads its output CSV, does not recompute it).
+Requires: pandas, numpy, scikit-learn, matplotlib. Must be run AFTER the
+`characterizing-analytes` command (reads its output CSV, does not recompute it).
 """
 
 from __future__ import annotations
@@ -42,7 +41,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve, roc_auc_score
 
-from pca_msi_analysis import (
+from .analysis import (
     REGION_PALETTE,
     build_pixel_dataset,
     preprocess,
@@ -130,11 +129,11 @@ def main():
         "--config", type=str, default=None,
         help="Configuration JSON (see msi_config.example.json), only to derive the region order and "
         "rebuild the pixel x m/z matrix; the list of selected analytes is still the one already "
-        "computed by pca_msi_characterizing_analytes.py.",
+        "computed by the `characterizing-analytes` command.",
     )
     parser.add_argument(
         "--analytes-table", type=str, default="pca_output/tables/characterizing_analytes_stepwise.csv",
-        help="CSV produced by pca_msi_characterizing_analytes.py (any mode: threshold, "
+        help="CSV produced by the `characterizing-analytes` command (any mode: threshold, "
         "stepwise, or top-N-per-region — only the 'mz' and 'best_region' columns are needed).",
     )
     args = parser.parse_args()

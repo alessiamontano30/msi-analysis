@@ -1,10 +1,10 @@
 """
 UMAP (non-linear 2D embedding) on the pixels of the same MSI dataset used by
-`pca_msi_analysis.py` — same pixel x m/z matrix, same normalization (log2 + auto-scaling),
+the `analyze` command — same pixel x m/z matrix, same normalization (log2 + auto-scaling),
 with associated statistics to quantify the embedding's quality and the separation between
 regions within it.
 
-Why in addition to `pca_msi_tsne.py`: UMAP and t-SNE are both non-linear methods, but UMAP
+Why in addition to the `tsne` command: UMAP and t-SNE are both non-linear methods, but UMAP
 better preserves global structure (relative distances between clusters, not just local
 neighborhoods) and is much more scalable. Verified empirically on this machine before writing
 the script, on synthetic 45-dimensional data (same dimensionality as this dataset): n=100,000
@@ -16,9 +16,9 @@ Interpretive note (same caveat already documented for t-SNE): distances in UMAP 
 directly proportional to distances in the original space — useful to visually inspect cluster
 compactness/separation, but for quantitative statements like "region X is Y times farther than
 region Z" the statistics already done on PCA remain valid (ANOVA/Tukey HSD/MANOVA in
-pca_msi_analysis.py).
+the `analyze` command).
 
-Associated statistics computed here (unlike pca_msi_tsne.py, which is visualization only):
+Associated statistics computed here (unlike the `tsne` command, which is visualization only):
 1. Trustworthiness (sklearn.manifold.trustworthiness): how faithful the 2D embedding is to the
    local neighborhood in the original 45-dimensional space (1.0 = no false neighbors
    introduced by the projection). This is a diagnostic about the PROJECTION, not about the
@@ -29,22 +29,21 @@ Associated statistics computed here (unlike pca_msi_tsne.py, which is visualizat
    reason. A global mean value and a per-region one are reported.
 3. Region-separation test on the UMAP1/UMAP2 coordinates, with FDR and effect size: same
    Kruskal-Wallis/ANOVA + Benjamini-Hochberg + eta^2-H framework already validated in
-   `pca_msi_fdr.py` (function `per_analyte_test`, reused unmodified, treating umap1/umap2 as
+   the `fdr` command (function `per_analyte_test`, reused unmodified, treating umap1/umap2 as
    if they were two "analytes"), but applied to PSEUDO-REPLICATES (per-region MiniBatchKMeans
-   sub-clusters via `build_pseudobulk`, reused unmodified from `pca_msi_fdr_pseudobulk.py`)
+   sub-clusters via `build_pseudobulk`, reused unmodified from the `fdr-pseudobulk` command)
    instead of raw pixels. Reason: on raw pixels, the p/q-value saturates to 0 due to
    pseudo-replication (the same phenomenon already documented and solved for the per-analyte
    test on m/z) — here the already-honest version is applied from the start.
 
 Usage:
-    python3 pca_msi_umap.py                                   # all pixels (default)
-    python3 pca_msi_umap.py --n-neighbors 30 --min-dist 0.3
-    python3 pca_msi_umap.py --max-points-per-region 4000       # faster subsample
-    python3 pca_msi_umap.py --config msi_config.json           # on a different sample
+    msi-pca umap                                   # all pixels (default)
+    msi-pca umap --n-neighbors 30 --min-dist 0.3
+    msi-pca umap --max-points-per-region 4000       # faster subsample
+    msi-pca umap --config msi_config.json           # on a different sample
 
-Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn (in addition
-to pca_msi_analysis.py, pca_msi_tsne.py, pca_msi_fdr.py and pca_msi_fdr_pseudobulk.py in the
-same folder, whose functions it reuses without modifying them).
+Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn. Reuses
+functions from the `analysis`, `tsne`, `fdr` and `fdr_pseudobulk` modules without modifying them.
 """
 
 from __future__ import annotations
@@ -63,16 +62,16 @@ from sklearn.manifold import trustworthiness
 from sklearn.metrics import silhouette_score, silhouette_samples
 import umap
 
-from pca_msi_analysis import (
+from .analysis import (
     REGION_PALETTE,
     build_pixel_dataset,
     preprocess,
     confidence_ellipse,
     load_run_config,
 )
-from pca_msi_tsne import stratified_subsample
-from pca_msi_fdr import per_analyte_test
-from pca_msi_fdr_pseudobulk import build_pseudobulk
+from .tsne import stratified_subsample
+from .fdr import per_analyte_test
+from .fdr_pseudobulk import build_pseudobulk
 
 
 def plot_umap(
@@ -136,8 +135,8 @@ def region_separation_test(
 ) -> pd.DataFrame:
     """Kruskal-Wallis/ANOVA + FDR + effect size test on umap1/umap2, on pseudo-replicates
     (per-region MiniBatchKMeans sub-clusters) instead of raw pixels — same
-    anti-pseudo-replication reasoning already validated in pca_msi_fdr_pseudobulk.py."""
-    # per_analyte_test/build_pseudobulk come from pca_msi_fdr(_pseudobulk).py and were designed
+    anti-pseudo-replication reasoning already validated in the `fdr-pseudobulk` command."""
+    # per_analyte_test/build_pseudobulk come from the `fdr`/`fdr-pseudobulk` modules and were designed
     # for m/z columns: the result's "mz" column gets converted to float, so the columns here
     # must have numeric names ("1"/"2") instead of "umap1"/"umap2"; remapped at the end.
     axis_names = {1.0: "umap1", 2.0: "umap2"}
