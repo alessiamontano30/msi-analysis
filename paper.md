@@ -45,7 +45,17 @@ marker genes in single-cell and spatial transcriptomics, together with one-vs-re
 curves quantifying each analyte's per-pixel discriminative power. Every step is exposed as a
 subcommand of a single command-line tool (`msi-stats`), with an optional Streamlit graphical
 interface that resolves dependencies between steps automatically and lets a user run the full
-pipeline, or any subset of it, without using the command line.
+pipeline, or any subset of it, without using the command line. \autoref{fig:dotplot} shows
+this dot plot on a synthetic dataset with four regions, three of which have distinct
+characterizing analytes and one of which does not — a pattern also seen in practice, where a
+region can be characterized by a broadly muted profile rather than its own up-regulated
+markers.
+
+![Characterizing-analyte dot plot on a synthetic four-region dataset. Dot color encodes each
+analyte's log2 fold change against the other regions; dot size encodes its eta-squared effect
+size from the omnibus per-analyte test. Analytes are grouped by the region that best
+characterizes them; region 4 has none passing the combined significance and effect-size
+criterion.\label{fig:dotplot}](paper/figures/characterizing_analytes_demo.png)
 
 # Statement of need
 
