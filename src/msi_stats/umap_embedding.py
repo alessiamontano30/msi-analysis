@@ -37,10 +37,10 @@ Associated statistics computed here (unlike the `tsne` command, which is visuali
    test on m/z) — here the already-honest version is applied from the start.
 
 Usage:
-    msi-pca umap                                   # all pixels (default)
-    msi-pca umap --n-neighbors 30 --min-dist 0.3
-    msi-pca umap --max-points-per-region 4000       # faster subsample
-    msi-pca umap --config msi_config.json           # on a different sample
+    msi-stats umap                                   # all pixels (default)
+    msi-stats umap --n-neighbors 30 --min-dist 0.3
+    msi-stats umap --max-points-per-region 4000       # faster subsample
+    msi-stats umap --config msi_config.json           # on a different sample
 
 Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn. Reuses
 functions from the `analysis`, `tsne`, `fdr` and `fdr_pseudobulk` modules without modifying them.

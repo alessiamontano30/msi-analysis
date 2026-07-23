@@ -24,11 +24,11 @@ the omics/mass-spectrometry literature) rather than 'average'. This is a deliber
 change compared to the project's other heatmaps, required for computational feasibility.
 
 Usage:
-    msi-pca heatmap-replicates-clustered                  # ward (default)
-    msi-pca heatmap-replicates-clustered --method single  # other methods available
-    msi-pca heatmap-replicates-clustered --method centroid
-    msi-pca heatmap-replicates-clustered --method median
-    msi-pca heatmap-replicates-clustered --config msi_config.json  # on a different
+    msi-stats heatmap-replicates-clustered                  # ward (default)
+    msi-stats heatmap-replicates-clustered --method single  # other methods available
+    msi-stats heatmap-replicates-clustered --method centroid
+    msi-stats heatmap-replicates-clustered --method median
+    msi-stats heatmap-replicates-clustered --config msi_config.json  # on a different
                                                                      # sample (see
                                                                      # msi_config.example.json)
 

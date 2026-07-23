@@ -22,10 +22,10 @@ farther than region Z" (for that, the statistics already done on PCA remain vali
 HSD/MANOVA in the `analyze` command).
 
 Usage:
-    msi-pca tsne                                   # all pixels (default)
-    msi-pca tsne --max-points-per-region 4000       # faster subsample
-    msi-pca tsne --perplexity 50
-    msi-pca tsne --config msi_config.json            # on a different sample
+    msi-stats tsne                                   # all pixels (default)
+    msi-stats tsne --max-points-per-region 4000       # faster subsample
+    msi-stats tsne --perplexity 50
+    msi-stats tsne --config msi_config.json            # on a different sample
 
 Requires: pandas, numpy, scikit-learn, matplotlib.
 """

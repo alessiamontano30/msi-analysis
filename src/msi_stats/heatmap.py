@@ -21,9 +21,9 @@ median=+0.01). Hierarchical clustering (average linkage, Euclidean distance, con
 the auto-scaling) on rows (analytes) and columns (regions).
 
 Usage:
-    msi-pca heatmap                       # all 45 m/z (default, pancreas sample)
-    msi-pca heatmap --mode top --n-top 15  # only the top PCA loadings (previous view)
-    msi-pca heatmap --config msi_config.json  # on a different sample (see
+    msi-stats heatmap                       # all 45 m/z (default, pancreas sample)
+    msi-stats heatmap --mode top --n-top 15  # only the top PCA loadings (previous view)
+    msi-stats heatmap --config msi_config.json  # on a different sample (see
                                                 # msi_config.example.json)
 
 Requires: pandas, numpy, matplotlib, seaborn.

@@ -22,10 +22,10 @@ values. --test anova remains available for those who prefer to stay consistent w
 already used on the PCA scores in the `analyze` command.
 
 Usage:
-    msi-pca fdr                          # Kruskal-Wallis + FDR (default)
-    msi-pca fdr --test anova
-    msi-pca fdr --alpha 0.01
-    msi-pca fdr --config msi_config.json  # on a different sample
+    msi-stats fdr                          # Kruskal-Wallis + FDR (default)
+    msi-stats fdr --test anova
+    msi-stats fdr --alpha 0.01
+    msi-stats fdr --config msi_config.json  # on a different sample
 
 Requires: pandas, numpy, scipy, statsmodels, matplotlib.
 """

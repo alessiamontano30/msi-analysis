@@ -20,9 +20,9 @@ the same way — if anything, the practical question ("how well would I classify
 looking at this m/z") is precisely about individual pixels.
 
 Usage:
-    msi-pca characterizing-analytes-roc
-    msi-pca characterizing-analytes-roc --analytes-table pca_output/tables/characterizing_analytes_threshold.csv
-    msi-pca characterizing-analytes-roc --config msi_config.json
+    msi-stats characterizing-analytes-roc
+    msi-stats characterizing-analytes-roc --analytes-table pca_output/tables/characterizing_analytes_threshold.csv
+    msi-stats characterizing-analytes-roc --config msi_config.json
 
 Requires: pandas, numpy, scikit-learn, matplotlib. Must be run AFTER the
 `characterizing-analytes` command (reads its output CSV, does not recompute it).

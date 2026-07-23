@@ -27,9 +27,9 @@ columns matches the m/z value reported in the "reg seg tutte_average.csv" file. 
   4. Saves all the tables (CSV) and figures (PNG) into an output folder.
 
 Usage:
-    msi-pca analyze                          # this project's pancreas sample (default)
-    msi-pca analyze --outdir pca_output --top-n 15 --max-points-per-region 4000
-    msi-pca analyze --config msi_config.json  # on a different MSI sample (see
+    msi-stats analyze                          # this project's pancreas sample (default)
+    msi-stats analyze --outdir pca_output --top-n 15 --max-points-per-region 4000
+    msi-stats analyze --config msi_config.json  # on a different MSI sample (see
                                                 # msi_config.example.json for the schema)
 
 Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib.

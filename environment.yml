@@ -1,4 +1,4 @@
-name: msi-pca
+name: msi-stats
 channels:
   - conda-forge
 dependencies:

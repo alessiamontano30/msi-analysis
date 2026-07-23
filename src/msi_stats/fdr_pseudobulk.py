@@ -20,10 +20,10 @@ compares the 4 regions on these ~200 aggregated values (50 per region), not on 1
 saturating to zero.
 
 Usage:
-    msi-pca fdr-pseudobulk
-    msi-pca fdr-pseudobulk --n-clusters 50 --stat median
-    msi-pca fdr-pseudobulk --test anova
-    msi-pca fdr-pseudobulk --config msi_config.json
+    msi-stats fdr-pseudobulk
+    msi-stats fdr-pseudobulk --n-clusters 50 --stat median
+    msi-stats fdr-pseudobulk --test anova
+    msi-stats fdr-pseudobulk --config msi_config.json
 
 Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib. Reuses functions from
 the `analysis` and `fdr` modules without modifying them.

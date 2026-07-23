@@ -33,10 +33,10 @@ Note on resolution: at print/screen sizes it's not possible to show ~193,000 col
 data, but multiple pixel-columns get compressed into each column of the final image.
 
 Usage:
-    msi-pca heatmap-replicates                          # both methods (default)
-    msi-pca heatmap-replicates --order-method pc1
-    msi-pca heatmap-replicates --order-method kmeans --n-clusters 50
-    msi-pca heatmap-replicates --config msi_config.json  # on a different sample (see
+    msi-stats heatmap-replicates                          # both methods (default)
+    msi-stats heatmap-replicates --order-method pc1
+    msi-stats heatmap-replicates --order-method kmeans --n-clusters 50
+    msi-stats heatmap-replicates --config msi_config.json  # on a different sample (see
                                                            # msi_config.example.json)
 
 Requires: pandas, numpy, matplotlib, scikit-learn, scipy. Does not modify or overwrite

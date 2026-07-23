@@ -1,4 +1,4 @@
-# MSI-PCA — statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data
+# msi-stats — statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data
 
 Python pipeline for comparing spatial regions/clusters in MALDI mass spectrometry imaging data
 (exported from SCiLS Lab): PCA, t-SNE, UMAP, per-analyte statistical testing with FDR
@@ -34,11 +34,11 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 
 ```bash
 conda env create -f environment.yml
-conda activate msi-pca
+conda activate msi-stats
 pip install -e .
 ```
 
-This installs the `msi-pca` package and its `msi-pca` command-line tool. Two optional
+This installs the `msi-stats` package and its `msi-stats` command-line tool. Two optional
 extras are available if you need them:
 
 ```bash
@@ -78,23 +78,23 @@ files). Recommended order (the first four produce the core outputs; the rest are
 analyses, mostly independent of each other):
 
 ```bash
-msi-pca analyze --config msi_config.json
-msi-pca heatmap --config msi_config.json
-msi-pca heatmap-replicates --config msi_config.json
-msi-pca heatmap-replicates-clustered --config msi_config.json
-msi-pca tsne --config msi_config.json
-msi-pca umap --config msi_config.json
-msi-pca fdr --config msi_config.json
-msi-pca fdr-pseudobulk --config msi_config.json
-msi-pca region-markers --config msi_config.json
-msi-pca characterizing-analytes --config msi_config.json --stepwise
-msi-pca characterizing-analytes-roc --config msi_config.json
+msi-stats analyze --config msi_config.json
+msi-stats heatmap --config msi_config.json
+msi-stats heatmap-replicates --config msi_config.json
+msi-stats heatmap-replicates-clustered --config msi_config.json
+msi-stats tsne --config msi_config.json
+msi-stats umap --config msi_config.json
+msi-stats fdr --config msi_config.json
+msi-stats fdr-pseudobulk --config msi_config.json
+msi-stats region-markers --config msi_config.json
+msi-stats characterizing-analytes --config msi_config.json --stepwise
+msi-stats characterizing-analytes-roc --config msi_config.json
 ```
 
 `characterizing-analytes` and `characterizing-analytes-roc` depend on the outputs of
 `fdr-pseudobulk` and `region-markers` (read from CSV, not recomputed) — rerun them afterwards
-if you change upstream parameters. Run `msi-pca` on its own to list every available command,
-and `msi-pca <command> --help` for that command's full list of options.
+if you change upstream parameters. Run `msi-stats` on its own to list every available command,
+and `msi-stats <command> --help` for that command's full list of options.
 
 Output: tables in `pca_output/tables/`, figures in `pca_output/figures/`.
 
@@ -115,10 +115,10 @@ full end-to-end run of all 11 CLI commands in their dependency order
 ## Repository structure
 
 ```
-src/msi_pca/                               # the installable package (11 modules + CLI dispatcher)
+src/msi_stats/                               # the installable package (11 modules + CLI dispatcher)
 tests/                                     # automated test suite (synthetic data)
 pipeline_app.py                            # graphical interface (Streamlit)
-pyproject.toml                             # package metadata, dependencies, `msi-pca` entry point
+pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point
 msi_config.example.json                    # configuration template to copy
 environment.yml / requirements.txt         # dependencies (conda / pip, non-package installs)
 ```

@@ -41,10 +41,10 @@ annotates the tier next to each m/z on the x-axis, with a caption listing what e
 actually used corresponds to.
 
 Usage:
-    msi-pca characterizing-analytes
-    msi-pca characterizing-analytes --alpha 0.05 --log2fc-threshold 1 --eta2-threshold 0.14
-    msi-pca characterizing-analytes --stepwise --n-steps 2 --log2fc-step 0.2 --eta2-step 0.02
-    msi-pca characterizing-analytes --config msi_config.json
+    msi-stats characterizing-analytes
+    msi-stats characterizing-analytes --alpha 0.05 --log2fc-threshold 1 --eta2-threshold 0.14
+    msi-stats characterizing-analytes --stepwise --n-steps 2 --log2fc-step 0.2 --eta2-step 0.02
+    msi-stats characterizing-analytes --config msi_config.json
 
 Requires: pandas, numpy, matplotlib. Does not modify or recompute the `fdr-pseudobulk` /
 `region-markers` commands' output: it must be rerun after them.

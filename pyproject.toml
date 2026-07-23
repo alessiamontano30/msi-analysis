@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "msi-pca"
+name = "msi-stats"
 version = "0.1.0"
 description = "Statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data: PCA, t-SNE, UMAP, per-analyte FDR testing, characterizing-analyte selection, and ROC/AUC."
 readme = "README.md"
@@ -29,7 +29,7 @@ gui = ["streamlit>=1.30"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-msi-pca = "msi_pca.cli:main"
+msi-stats = "msi_stats.cli:main"
 
 [project.urls]
 Repository = "https://github.com/alessiamontano30/msi-analysis"

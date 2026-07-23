@@ -1,7 +1,7 @@
 """
-End-to-end integration test: runs all 11 msi-pca CLI subcommands, in their documented
+End-to-end integration test: runs all 11 msi-stats CLI subcommands, in their documented
 dependency order, as real subprocesses against the synthetic dataset (see conftest.py) —
-exactly how a user (or pipeline_app.py) would invoke them via `python -m msi_pca.cli
+exactly how a user (or pipeline_app.py) would invoke them via `python -m msi_stats.cli
 <command>`. Fast (small synthetic data), but exercises every command's CLI, its imports from
 the other modules, and its actual file I/O.
 
@@ -19,13 +19,13 @@ import pandas as pd
 
 
 def run_command(command: str, args: list[str]) -> subprocess.CompletedProcess:
-    cmd = [sys.executable, "-m", "msi_pca.cli", command] + args
+    cmd = [sys.executable, "-m", "msi_stats.cli", command] + args
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
 def assert_ok(result: subprocess.CompletedProcess, command: str):
     assert result.returncode == 0, (
-        f"msi-pca {command} exited with code {result.returncode}\n"
+        f"msi-stats {command} exited with code {result.returncode}\n"
         f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}"
     )
 
@@ -40,7 +40,7 @@ def test_full_pipeline_runs_end_to_end(tmp_path, synthetic_dataset):
     result = run_command("analyze", common_args)
     assert_ok(result, "analyze")
     for expected in ["tables/pca_scores.csv", "tables/pca_loadings_top.csv", "figures/scree_plot.svg"]:
-        assert (outdir / expected).exists(), f"missing {expected} after 'msi-pca analyze'"
+        assert (outdir / expected).exists(), f"missing {expected} after 'msi-stats analyze'"
 
     scores = pd.read_csv(outdir / "tables" / "pca_scores.csv")
     expected_n = synthetic_dataset["n_pixels_per_region"] * len(synthetic_dataset["region_labels"])

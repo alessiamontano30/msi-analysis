@@ -19,9 +19,9 @@ pca_output/tables/fdr_per_analyte.csv (the `fdr` command) — here only the dire
 magnitude of the per-region specificity are examined, not significance.
 
 Usage:
-    msi-pca region-markers
-    msi-pca region-markers --top-n 10
-    msi-pca region-markers --config msi_config.json
+    msi-stats region-markers
+    msi-stats region-markers --top-n 10
+    msi-stats region-markers --config msi_config.json
 
 Requires: pandas, numpy, matplotlib.
 """

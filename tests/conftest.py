@@ -1,9 +1,9 @@
 """
 Shared pytest fixtures: builds a small SYNTHETIC MSI dataset (not real data) that mimics the
-SCiLS Lab export format used by msi_pca.analysis, so the pipeline can be exercised end-to-end
+SCiLS Lab export format used by msi_stats.analysis, so the pipeline can be exercised end-to-end
 in seconds instead of minutes.
 
-Format notes (must match what msi_pca.analysis expects):
+Format notes (must match what msi_stats.analysis expects):
   - Region file: a couple of leading comment lines, then a header row "m/z;<fine_mz_1>;...",
     then one data row per pixel: "<spot_id>;<intensity_1>;...". Read with index_col=0, so the
     first column becomes the pixel/spot index and the remaining headers are the fine m/z

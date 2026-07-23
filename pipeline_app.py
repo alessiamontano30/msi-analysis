@@ -1,9 +1,9 @@
 """
-Streamlit interface for running the MSI pipeline (the msi-pca package's CLI subcommands)
+Streamlit interface for running the MSI pipeline (the msi-stats package's CLI subcommands)
 without having to remember the execution order or the command-line flags.
 
 Does NOT reimplement any pipeline logic: each step is launched as a separate subprocess
-(python -m msi_pca.cli <command> --basedir ... --outdir ... --config ...), exactly the same
+(python -m msi_stats.cli <command> --basedir ... --outdir ... --config ...), exactly the same
 CLI a user would run by hand from the terminal (see README.md). Dependencies between steps
 (e.g. "Characterizing analytes" requires "FDR pseudobulk" and "Region markers" first) are
 resolved and ordered automatically: you can check just the final output you need, and the
@@ -13,7 +13,7 @@ Usage (terminal, with the conda environment already active and the package insta
 `pip install -e .`):
     streamlit run pipeline_app.py
 
-Requires: streamlit (in addition to msi-pca's own dependencies, already listed in
+Requires: streamlit (in addition to msi-stats's own dependencies, already listed in
 requirements.txt / environment.yml / pyproject.toml).
 """
 
@@ -67,7 +67,7 @@ else:
     )
 
 # ----------------------------------------------------------------------------
-# Step definitions (id -> msi-pca CLI subcommand, dependencies, and options exposed in the UI)
+# Step definitions (id -> msi-stats CLI subcommand, dependencies, and options exposed in the UI)
 # ----------------------------------------------------------------------------
 
 STEPS: dict[str, dict] = {
@@ -225,7 +225,7 @@ if run_clicked:
         step = STEPS[step_id]
         st.markdown(f"### {step['label']}")
         cmd = [
-            sys.executable, "-m", "msi_pca.cli", step["command"],
+            sys.executable, "-m", "msi_stats.cli", step["command"],
             "--basedir", str(BASE_DIR), "--outdir", str(outdir_path), "--config", str(config_path),
         ] + extra_args.get(step_id, [])
         st.code(" ".join(cmd), language="bash")
@@ -241,10 +241,10 @@ if run_clicked:
         proc.wait()
 
         if proc.returncode != 0:
-            st.error(f"'msi-pca {step['command']}' exited with an error (code {proc.returncode}). Pipeline stopped.")
+            st.error(f"'msi-stats {step['command']}' exited with an error (code {proc.returncode}). Pipeline stopped.")
             failed = True
             break
-        st.success(f"'msi-pca {step['command']}' completed.")
+        st.success(f"'msi-stats {step['command']}' completed.")
 
     if not failed:
         st.balloons()

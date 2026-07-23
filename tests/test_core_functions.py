@@ -1,5 +1,5 @@
 """
-Unit tests for the pure/fast functions in msi_pca.analysis: m/z grouping, config loading,
+Unit tests for the pure/fast functions in msi_stats.analysis: m/z grouping, config loading,
 and the log2 + auto-scaling preprocessing. These don't need the synthetic CSV files on disk
 (except load_run_config's file-based branch and the parsing functions, which do use the
 synthetic_dataset fixture from conftest.py).
@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from msi_pca.analysis import (
+from msi_stats.analysis import (
     _group_fine_mz,
     load_run_config,
     load_average_file,
