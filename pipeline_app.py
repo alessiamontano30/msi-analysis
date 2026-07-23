@@ -156,6 +156,16 @@ st.subheader("Desired outputs")
 selected: set[str] = set()
 extra_args: dict[str, list[str]] = {step_id: [] for step_id in STEPS}
 
+# The heatmap-family commands default to a *relative* --top-loadings/--pca-scores path
+# (pca_output/tables/...), which only resolves correctly if the process's cwd happens to
+# match --outdir. Since that's not guaranteed here, point them explicitly at the actual
+# configured output folder instead of relying on each command's own default.
+_top_loadings_path = str(outdir_path / "tables" / "pca_loadings_top.csv")
+_pca_scores_path = str(outdir_path / "tables" / "pca_scores.csv")
+extra_args["heatmap"] = ["--top-loadings", _top_loadings_path]
+extra_args["heatmap_replicates"] = ["--top-loadings", _top_loadings_path, "--pca-scores", _pca_scores_path]
+extra_args["heatmap_replicates_clustered"] = ["--top-loadings", _top_loadings_path]
+
 col1, col2 = st.columns(2)
 for i, step_id in enumerate(STEP_ORDER):
     step = STEPS[step_id]
