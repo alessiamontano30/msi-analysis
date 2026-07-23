@@ -11,6 +11,9 @@ authors:
   - name: Alessia Montano
     orcid: 0009-0004-7726-3930
     affiliation: '1'
+  - name: Gabriella Doronzo
+    orcid: 0000-0002-3693-8178
+    affiliation: '1'
 affiliations:
   - index: 1
     name: Università degli studi di Torino, Italy
