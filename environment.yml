@@ -1,0 +1,15 @@
+name: msi-pca
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pandas>=2.3
+  - numpy>=2.2
+  - scikit-learn>=1.8
+  - scipy>=1.15
+  - statsmodels>=0.14
+  - matplotlib>=3.10
+  - seaborn>=0.13
+  - fastcluster>=1.3
+  - umap-learn>=0.5
+  - streamlit>=1.30

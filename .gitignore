@@ -1,0 +1,29 @@
+# Dati del campione: specifici di ogni utente/analisi, spesso >100MB (limite GitHub) -
+# non vanno versionati. Il repository distribuisce solo il codice; ogni utente porta i propri
+# dati e li mette accanto a questi script seguendo README.md / msi_config.example.json.
+*.csv
+
+# Config specifica dell'utente (contiene nomi file del proprio campione) - msi_config.example.json
+# resta versionato perche' e' un .json, non .csv, quindi non serve escluderlo esplicitamente
+msi_config.json
+
+# Output generati dagli script (tabelle CSV, figure) - riproducibili dai dati, non versionati
+pca_output/
+pca_output*/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor/IDE
+.vscode/
+.idea/
+
+# Ambienti virtuali locali, se mai creati qui invece che con conda
+venv/
+.venv/

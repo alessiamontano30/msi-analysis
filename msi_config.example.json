@@ -1,0 +1,15 @@
+{
+  "_comment": "Schema di configurazione per riusare la pipeline su un campione MSI diverso da quello di sviluppo. Copiare questo file, rinominarlo (es. msi_config.json), aggiornare region_files e average_file con i nomi dei file del nuovo campione (nella stessa cartella di questo file), e passarlo con --config a ciascuno script (o selezionarlo nella barra laterale di pipeline_app.py). mz_gap_da/mz_match_tol_da/pseudocount sono opzionali: se omessi si usano i valori di default indicati qui sotto.",
+
+  "region_files": {
+    "R1_nome": "nome_file_regione_1-Total Ion Count.csv",
+    "R2_nome": "nome_file_regione_2-Total Ion Count.csv",
+    "R3_nome": "nome_file_regione_3-Total Ion Count.csv"
+  },
+
+  "average_file": "nome_file_average.csv",
+
+  "mz_gap_da": 0.05,
+  "mz_match_tol_da": 0.01,
+  "pseudocount": 1.0
+}
