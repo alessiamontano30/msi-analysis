@@ -7,10 +7,11 @@ matplotlib>=3.10
 seaborn>=0.13
 umap-learn>=0.5
 streamlit>=1.30
+pytest>=8.0
 
-# fastcluster non ha sempre una wheel precompilata per ogni piattaforma su PyPI: pip puo'
-# doverlo compilare al volo (richiede un compilatore C++ installato) e su Windows questo
-# spesso fallisce. Se possibile, preferire conda invece di questo file:
+# fastcluster does not always have a precompiled wheel for every platform on PyPI: pip may
+# have to compile it on the fly (requires a C++ compiler installed), which often fails on
+# Windows. If possible, prefer conda instead of this file:
 #   conda env create -f environment.yml
-# che installa fastcluster da conda-forge (binario precompilato, nessuna compilazione).
+# which installs fastcluster from conda-forge (precompiled binary, no compilation needed).
 fastcluster>=1.3

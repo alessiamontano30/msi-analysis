@@ -94,10 +94,25 @@ recomputed) — rerun them afterwards if you change upstream parameters. Every s
 
 Output: tables in `pca_output/tables/`, figures in `pca_output/figures/`.
 
+## Running the tests
+
+The test suite runs against a small synthetic dataset (generated on the fly, not real MSI
+data) and takes well under a minute:
+
+```bash
+pip install pytest  # or: conda install -c conda-forge pytest (already in environment.yml)
+pytest tests/
+```
+
+It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`) and a
+full end-to-end run of all 11 scripts in their dependency order
+(`tests/test_pipeline_integration.py`).
+
 ## Repository structure
 
 ```
 script/                                    # the 11 pipeline scripts
+tests/                                      # automated test suite (synthetic data)
 pipeline_app.py                            # graphical interface (Streamlit)
 msi_config.example.json                    # configuration template to copy
 environment.yml / requirements.txt         # dependencies

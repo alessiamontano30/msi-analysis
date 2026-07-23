@@ -142,7 +142,11 @@ def select_stepwise(
     candidates["step"] = steps
     candidates["log2fc_threshold_used"] = log2fc_used
     candidates["eta2_threshold_used"] = eta2_used
-    ok = np.array(ok)
+    # dtype=bool guards against the case where `ok` is empty (no candidate passed q<alpha):
+    # np.array([]) defaults to float64, and indexing a DataFrame with a float array is
+    # interpreted by pandas as column selection, not row masking, silently dropping every
+    # column (including 'best_region') instead of returning a same-columns, zero-row frame.
+    ok = np.array(ok, dtype=bool)
 
     selected = _order_by_region(candidates[ok], region_order)
     excluded = candidates[~ok].drop(columns=["step", "log2fc_threshold_used", "eta2_threshold_used"])
