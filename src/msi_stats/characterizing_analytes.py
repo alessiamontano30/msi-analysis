@@ -216,9 +216,13 @@ def plot_dotplot(
     ax.set_xlim(-0.5, n_mz - 0.5)
     ax.set_ylim(-0.5, n_regions - 0.5)
     ax.invert_yaxis()
+    # Kept deliberately short: a longer label here gets clipped by bbox_inches="tight" on
+    # save, since matplotlib centers the xlabel under the axes and does not always expand
+    # the tight-cropped canvas to fit a wide, axes-centered Text artist (reproduced in
+    # isolation independently of this plot). The full tier explanation lives in the
+    # tier_legend_text caption below the figure instead, which does not have this issue.
     ax.set_xlabel(
-        "m/z (characterizing analytes, grouped by region)"
-        + (" — (T#) = biological-threshold tier that admitted them, see caption" if has_tiers else ""),
+        "m/z (grouped by region" + (", T# = tier" if has_tiers else "") + ")",
         color=INK,
     )
     ax.set_ylabel("Region", color=INK)
