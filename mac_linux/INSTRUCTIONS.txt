@@ -1,0 +1,99 @@
+MSI ANALYSIS - INSTRUCTIONS FOR macOS (AND LINUX)
+=================================================
+
+The program runs the whole analysis with a double click:
+  1) PER-PIXEL analysis: PCA, heatmaps, statistical tests with FDR, region markers,
+     characterizing analytes with ROC curves, UMAP and t-SNE, using every pixel;
+  2) PER-SAMPLE analysis (like MetaboAnalyst): one point per tissue, taken from the
+     average file, comparing groups (e.g. IR, IRP, SH).
+
+The computer needs at least 16 GB of RAM (32 GB with many tissues) and, for the
+installation only, an internet connection.
+
+
+1. ONE-TIME SETUP: INSTALLATION
+-------------------------------
+a) Copy the program folder (the one containing this file) wherever you like, e.g. in
+   Documents. If you received it as a zip, double-click the zip to extract it.
+
+b) Open the "mac_linux" folder and double-click  INSTALL.command
+   Terminal opens: wait until "INSTALLATION COMPLETE" appears (5-15 minutes).
+   If Miniforge is not installed, it downloads and installs it by itself.
+   Then press Enter and close the window.
+
+   IF THE MAC SAYS THE FILE CANNOT BE OPENED ("unidentified developer" or
+   "Apple could not verify..."):
+     - click "Done" / "OK";
+     - open System Settings -> Privacy & Security, scroll down and click
+       "Open Anyway" next to the file name;
+     - on older macOS versions instead: right-click the file -> Open -> Open.
+   This is needed once for INSTALL.command and once for RUN_ANALYSIS.command.
+
+
+2. PREPARING THE DATA
+---------------------
+Create a folder containing, exported from SCiLS:
+  - one CSV file per tissue/region (e.g. "IR_6-Total Ion Count.csv");
+  - the average file with the mean intensities of all regions.
+The program recognizes by itself which files are regions and which is the average file.
+
+GROUPS: for the per-sample analysis the group is taken from the region name, i.e.
+everything before the last underscore:
+    IR_6 -> IR      IRP_25 -> IRP      SH_42 -> SH
+Each group needs at least 2 tissues (3 or more is better). If the names do not follow
+this rule, see step 5.
+
+
+3. RUNNING THE ANALYSIS
+-----------------------
+In the "mac_linux" folder, double-click  RUN_ANALYSIS.command
+  - a window opens to choose the data folder;
+  - Terminal shows the progress step by step: do NOT close it until
+    "Press Enter to close" appears. At the end the results folder opens automatically.
+
+It always runs everything, t-SNE and UMAP included (approximate times: 9 tissues 1-2
+hours, 30 tissues about 2.5-3 hours). Some steps run for several minutes without printing
+anything: the program is working, not stuck.
+
+
+4. WHERE THE RESULTS ARE
+------------------------
+A folder  results_<date_time>  is created inside the data folder, with:
+  run_summary.txt   summary: which steps succeeded and how long they took
+  1_pixel/          per-pixel analysis: tables/ (CSV) and figures/ (SVG)
+  2_samples/        per-sample analysis: tables/ and figures/
+  logs/             the full text output of every step (useful if something goes wrong)
+
+SVG figures open in Safari/Chrome (or Inkscape/Illustrator), CSV files in Excel or
+Numbers.
+
+
+5. GROUPS WITH DIFFERENT NAMES (OPTIONAL)
+-----------------------------------------
+Copy the file msi_config_used.json that the program writes in every results_... folder
+into the data folder, rename it msi_config.json, open it with TextEdit (as plain text:
+Format -> Make Plain Text) and add a "groups" section:
+
+  "groups": {
+    "patient3_tumor": "tumor",
+    "patient3_healthy": "healthy"
+  }
+
+(remember the comma after the closing bracket before it), then run the analysis again.
+
+
+6. LINUX
+--------
+The same two files also work on Linux, from a terminal:
+    cd <program folder>/mac_linux
+    ./INSTALL.command
+    ./RUN_ANALYSIS.command "/path/to/data folder"
+The folder-selection window needs a graphical desktop; otherwise pass the path as above.
+
+
+7. IF SOMETHING GOES WRONG
+--------------------------
+- "Miniforge/conda was not found" or "The msi-stats environment does not exist": repeat
+  step 1b.
+- A step ends with ERROR: the others still run. Send whoever gave you the program the
+  run_summary.txt file and the failed step's file in the logs/ folder.

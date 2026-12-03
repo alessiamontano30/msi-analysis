@@ -1,0 +1,107 @@
+MSI ANALYSIS - INSTRUCTIONS FOR WINDOWS
+=======================================
+
+The program runs the whole analysis with a double click:
+  1) PER-PIXEL analysis: PCA, heatmaps, statistical tests with FDR, region markers,
+     characterizing analytes with ROC curves, UMAP and t-SNE, using every pixel;
+  2) PER-SAMPLE analysis (like MetaboAnalyst): one point per tissue, taken from the
+     average file, comparing groups (e.g. IR, IRP, SH): ANOVA/t-test with FDR, volcano
+     plots, PCA with PERMANOVA, PLS-DA with validation, clustered heatmaps,
+     Random Forest, K-means.
+
+
+1. ONE-TIME SETUP: INSTALLATION
+-------------------------------
+a) Install Miniforge (free):
+   - go to  https://github.com/conda-forge/miniforge  and, in the "Download" section,
+     download the Windows file (Miniforge3-Windows-x86_64.exe);
+   - open it and click "Next" / "Install", leaving every option as it is
+     ("Just Me" is fine).
+   If Windows shows "Windows protected your PC", click "More info" and then
+   "Run anyway".
+
+b) Copy the program folder (the one containing this file) wherever you like,
+   e.g. in Documents.
+
+c) Open the "windows" folder and double-click  INSTALL.bat
+   A black window opens: wait until "INSTALLATION COMPLETE" appears
+   (5-15 minutes, needs internet). Then press a key to close it.
+
+
+2. PREPARING THE DATA
+---------------------
+Create a folder containing, exported from SCiLS:
+  - one CSV file per tissue/region (e.g. "IR_6-Total Ion Count.csv");
+  - the average file with the mean intensities of all regions.
+The program recognizes by itself which files are regions and which is the average file.
+
+GROUPS: for the per-sample analysis the group is taken from the region name, i.e.
+everything before the last underscore:
+    IR_6 -> IR      IRP_25 -> IRP      SH_42 -> SH
+Each group needs at least 2 tissues (3 or more is better).
+If the names do not follow this rule, see step 5.
+
+
+3. RUNNING THE ANALYSIS
+-----------------------
+In the "windows" folder, double-click  RUN_ANALYSIS.bat
+It runs the whole analysis, t-SNE and UMAP included: it can take from one to several hours.
+  - a window opens to choose the data folder;
+  - alternatively, drag the data folder onto RUN_ANALYSIS.bat.
+
+The black window shows the progress step by step: do NOT close it until
+"Press any key to continue" appears. At the end the results folder opens automatically.
+
+HOW LONG IT TAKES (approximate, recent laptop, about 30,000 pixels per tissue):
+  - 9 tissues: 1 to 2 hours;
+  - 30 tissues: about 2.5-3 hours;
+  - the longest steps are "heatmap-replicates-clustered", UMAP and t-SNE
+    (the last two run at the end);
+  - the computer needs at least 16 GB of RAM; 32 GB with many tissues.
+During a long step the program is working even if the text does not change for a while.
+
+
+4. WHERE THE RESULTS ARE
+------------------------
+A folder  results_<date_time>  is created inside the data folder, with:
+  run_summary.txt   summary: which steps succeeded and how long they took
+  1_pixel\          per-pixel analysis: tables\ (CSV) and figures\ (SVG)
+  2_samples\        per-sample analysis: tables\ and figures\
+                    tables\metaboanalyst_input.csv can be uploaded directly
+                    to MetaboAnalyst for comparison
+  logs\             the full text output of every step (useful if something goes wrong)
+
+SVG figures open in a browser (Chrome, Edge) or in Inkscape or Illustrator.
+CSV files open in Excel.
+
+
+5. GROUPS WITH DIFFERENT NAMES (OPTIONAL)
+-----------------------------------------
+If the group cannot be taken from the name, create a text file called  msi_config.json
+in the data folder (with Notepad) and write in it, for example:
+
+{
+  "region_files": {
+    "IR_6": "IR_6-Total Ion Count.csv",
+    "IR_11": "IR_11-Total Ion Count.csv",
+    "SH_42": "SH_42-Total Ion Count.csv"
+  },
+  "average_file": "average.csv",
+  "groups": {
+    "IR_6": "control",
+    "IR_11": "control",
+    "SH_42": "treated"
+  }
+}
+
+The easiest way is to copy the file  msi_config_used.json  that the program writes in
+every results_... folder, rename it to msi_config.json, put it in the data folder and
+add the "groups" part.
+
+
+6. IF SOMETHING GOES WRONG
+--------------------------
+- "Miniforge/conda was not found": repeat step 1a.
+- "The msi-stats environment does not exist": repeat step 1c.
+- A step ends with ERROR: the others still run. Send whoever gave you the program the
+  run_summary.txt file and the failed step's file in the logs\ folder.

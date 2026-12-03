@@ -1,10 +1,10 @@
-# Shared by INSTALLA.command and AVVIA_ANALISI.command (not meant to be run directly).
+# Shared by INSTALL.command and RUN_ANALYSIS.command (not meant to be run directly).
 
 ENV_NAME="${MSI_STATS_ENV:-msi-stats}"   # override only for testing
 
 pause_and_exit() {
     echo
-    read -r -p "Premi Invio per chiudere questa finestra..." _
+    read -r -p "Press Enter to close this window..." _
     exit "${1:-0}"
 }
 

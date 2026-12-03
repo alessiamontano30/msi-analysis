@@ -46,12 +46,12 @@ This is the preferred way to use the pipeline. Put the region CSV files exported
 (one per region/tissue, e.g. `IR_6-Total Ion Count.csv`) and the "average" file in one folder,
 then:
 
-**With a double click (no terminal, instructions in Italian):**
-- Windows: `windows/INSTALLA.bat` once to install, then `windows/AVVIA_ANALISI.bat`
-  (see `windows/ISTRUZIONI.txt`).
-- macOS/Linux: `mac_linux/INSTALLA.command` once to install (it also installs Miniforge if
-  missing), then `mac_linux/AVVIA_ANALISI.command` (double click on macOS,
-  `./AVVIA_ANALISI.command` from a terminal on Linux; see `mac_linux/ISTRUZIONI.txt`).
+**With a double click (no terminal):**
+- Windows: `windows/INSTALL.bat` once to install, then `windows/RUN_ANALYSIS.bat`
+  (see `windows/INSTRUCTIONS.txt`).
+- macOS/Linux: `mac_linux/INSTALL.command` once to install (it also installs Miniforge if
+  missing), then `mac_linux/RUN_ANALYSIS.command` (double click on macOS,
+  `./RUN_ANALYSIS.command` from a terminal on Linux; see `mac_linux/INSTRUCTIONS.txt`).
 
 A window asks for the data folder; nothing else needs to be set.
 
