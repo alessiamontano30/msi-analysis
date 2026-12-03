@@ -60,14 +60,10 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.cm import ScalarMappable
 
-from .analysis import load_run_config
+from .analysis import load_run_config, resolve_input_table
 
-DIVERGING_CMAP = LinearSegmentedColormap.from_list(
-    "blue_gray_red", ["#2a78d6", "#f0efec", "#e34948"], N=256
-)
 INK = "#0b0b0b"
 MUTED = "#898781"
 
@@ -169,12 +165,35 @@ def select_top_n_per_region(merged: pd.DataFrame, region_order: list[str], alpha
     return _order_by_region(selected, region_order)
 
 
+def build_not_selected_table(
+    fdr_df: pd.DataFrame, merged: pd.DataFrame, selected: pd.DataFrame, alpha: float, below_reason: str
+) -> pd.DataFrame:
+    """Every m/z of the FDR table that did not end up in `selected`, with the reason why:
+    missing from the region-markers table, not significant (q >= alpha), or significant but
+    discarded by the selection criterion (`below_reason`)."""
+    not_selected = fdr_df[["mz", "q_value", "effect_size"]].drop_duplicates("mz")
+    not_selected = not_selected[~not_selected["mz"].isin(selected["mz"])]
+    not_selected = not_selected.merge(
+        merged[["mz", "max_abs_log2fc", "best_region", "best_region_log2fc"]], on="mz", how="left"
+    )
+    not_selected["reason"] = np.where(
+        ~not_selected["mz"].isin(merged["mz"]),
+        "missing from region-markers table",
+        np.where(not_selected["q_value"] >= alpha, f"not significant (q >= {alpha})", below_reason),
+    )
+    return not_selected.sort_values(["reason", "mz"]).reset_index(drop=True)
+
+
 def plot_dotplot(
     selected: pd.DataFrame,
     region_order: list[str],
     outdir: Path,
     out_name: str = "characterizing_analytes_dotplot.svg",
     tier_legend_text: str | None = None,
+    title: str = "Characterizing analytes per region\n"
+                 "color = log2FC vs other regions, size = eta²-H (overall effect of the analyte)",
+    axis_name: str = "Region",
+    size_label: str = "eta²-H",
 ):
     has_tiers = "step" in selected.columns and selected["step"].notna().any()
     mz_keys = [f"{mz:.3f}" for mz in selected["mz"]]
@@ -205,7 +224,7 @@ def plot_dotplot(
     fig, ax = plt.subplots(figsize=(fig_w, 1.0 * n_regions + 2.0))
 
     sc = ax.scatter(
-        xs, ys, c=colors, s=size_scaled, cmap=DIVERGING_CMAP, vmin=-vmax, vmax=vmax,
+        xs, ys, c=colors, s=size_scaled, cmap="RdBu_r", vmin=-vmax, vmax=vmax,
         edgecolors=INK, linewidths=0.4,
     )
 
@@ -222,18 +241,14 @@ def plot_dotplot(
     # isolation independently of this plot). The full tier explanation lives in the
     # tier_legend_text caption below the figure instead, which does not have this issue.
     ax.set_xlabel(
-        "m/z (grouped by region" + (", T# = tier" if has_tiers else "") + ")",
+        f"m/z (grouped by {axis_name.lower()}" + (", T# = tier" if has_tiers else "") + ")",
         color=INK,
     )
-    ax.set_ylabel("Region", color=INK)
+    ax.set_ylabel(axis_name, color=INK)
     ax.tick_params(colors=MUTED)
-    ax.set_title(
-        "Characterizing analytes per region\n"
-        "color = log2FC vs other regions, size = eta²-H (overall effect of the analyte)",
-        color=INK,
-    )
+    ax.set_title(title, color=INK)
 
-    cbar = fig.colorbar(ScalarMappable(norm=sc.norm, cmap=DIVERGING_CMAP), ax=ax, pad=0.02, fraction=0.04)
+    cbar = fig.colorbar(ScalarMappable(norm=sc.norm, cmap="RdBu_r"), ax=ax, pad=0.02, fraction=0.04)
     cbar.set_label("log2FC", color=INK, fontsize=8)
     cbar.ax.tick_params(labelsize=7, colors=MUTED)
 
@@ -250,7 +265,7 @@ def plot_dotplot(
     max_diam_pt = 2 * np.sqrt(legend_sizes.max() / np.pi)
     labelspacing = max(1.5, max_diam_pt / legend_fontsize + 0.8)
     ax.legend(
-        handles=handles, title="eta²-H", loc="upper left", bbox_to_anchor=(1.12, 1.0),
+        handles=handles, title=size_label, loc="upper left", bbox_to_anchor=(1.12, 1.0),
         frameon=False, fontsize=legend_fontsize, title_fontsize=legend_fontsize,
         labelspacing=labelspacing, handletextpad=1.2, borderaxespad=1.0,
     )
@@ -272,8 +287,10 @@ def main():
         "the input tables are still the ones already computed by the 'fdr-pseudobulk' and "
         "'region-markers' commands.",
     )
-    parser.add_argument("--fdr-table", type=str, default="pca_output/tables/fdr_pseudobulk_per_analyte.csv")
-    parser.add_argument("--markers-table", type=str, default="pca_output/tables/region_markers.csv")
+    parser.add_argument("--fdr-table", type=str, default=None,
+                        help="Default: <outdir>/tables/fdr_pseudobulk_per_analyte.csv, written by `fdr-pseudobulk`.")
+    parser.add_argument("--markers-table", type=str, default=None,
+                        help="Default: <outdir>/tables/region_markers.csv, written by `region-markers`.")
     parser.add_argument("--alpha", type=float, default=0.05, help="Threshold on the q-value (statistical criterion)")
     parser.add_argument("--log2fc-threshold", type=float, default=1.0, help="Threshold on |log2FC| (biological criterion)")
     parser.add_argument("--eta2-threshold", type=float, default=0.14, help="Threshold on eta²-H (biological criterion, large effect)")
@@ -312,12 +329,8 @@ def main():
     cfg = load_run_config(args.config, base_dir)
     region_order = list(cfg["region_files"].keys())
 
-    fdr_path = Path(args.fdr_table)
-    if not fdr_path.is_absolute():
-        fdr_path = base_dir / fdr_path
-    markers_path = Path(args.markers_table)
-    if not markers_path.is_absolute():
-        markers_path = base_dir / markers_path
+    fdr_path = resolve_input_table(args.fdr_table, "fdr_pseudobulk_per_analyte.csv", base_dir, outdir)
+    markers_path = resolve_input_table(args.markers_table, "region_markers.csv", base_dir, outdir)
 
     print(f"1) Reading {fdr_path.name} (statistical test + FDR on the pseudo-replicates)...")
     fdr_df = pd.read_csv(fdr_path)
@@ -341,10 +354,15 @@ def main():
             args.min_log2fc_threshold, args.min_eta2_threshold,
         )
         suffix = "stepwise"
+        below_reason = (
+            f"below threshold even at the most permissive tier "
+            f"(|log2FC| <= {args.min_log2fc_threshold} AND eta2 <= {args.min_eta2_threshold})"
+        )
     elif args.top_n_per_region is not None:
         print(f"\n2) Selection: top {args.top_n_per_region} m/z per region by q-value (among q < {args.alpha})...")
         selected = select_top_n_per_region(merged, region_order, args.alpha, args.top_n_per_region)
         suffix = f"top{args.top_n_per_region}perregion"
+        below_reason = f"not in the top {args.top_n_per_region} of its best region"
     else:
         print(
             f"\n2) Selection: q < {args.alpha} AND (|log2FC| > {args.log2fc_threshold} "
@@ -354,7 +372,17 @@ def main():
             merged, region_order, args.alpha, args.log2fc_threshold, args.eta2_threshold
         )
         suffix = "threshold"
+        below_reason = f"below threshold (|log2FC| <= {args.log2fc_threshold} AND eta2 <= {args.eta2_threshold})"
     print(f"   {len(selected)}/{fdr_df['mz'].nunique()} analytes selected")
+
+    not_selected = build_not_selected_table(fdr_df, merged, selected, args.alpha, below_reason)
+    if not not_selected.empty:
+        print(f"\n   {len(not_selected)} analytes NOT selected:")
+        for reason, sub in not_selected.groupby("reason", sort=False):
+            print(f"   - {reason} ({len(sub)}): " + ", ".join(f"{mz:.3f}" for mz in sub["mz"]))
+        not_selected_path = outdir / "tables" / f"characterizing_analytes_{suffix}_not_selected.csv"
+        not_selected.to_csv(not_selected_path, index=False)
+        print(f"   Full list with q-value / effect size / log2FC: {not_selected_path}")
 
     if args.stepwise:
         tier_counts = selected["step"].value_counts().sort_index()

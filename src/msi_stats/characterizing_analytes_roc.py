@@ -42,10 +42,11 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve, roc_auc_score
 
 from .analysis import (
-    REGION_PALETTE,
+    region_palette,
     build_pixel_dataset,
     preprocess,
     load_run_config,
+    resolve_input_table,
 )
 
 INK = "#0b0b0b"
@@ -79,7 +80,8 @@ def compute_roc_curves(
 
 
 def plot_roc_by_region(
-    summary: pd.DataFrame, curves: dict, region_order: list[str], outdir: Path
+    summary: pd.DataFrame, curves: dict, region_order: list[str], outdir: Path,
+    title: str = "One-vs-rest ROC for each characterizing analyte (best_region vs the rest, raw pixels)",
 ):
     regions_present = [r for r in region_order if r in summary["best_region"].unique()]
     n = len(regions_present)
@@ -91,7 +93,7 @@ def plot_roc_by_region(
 
     for i, region in enumerate(regions_present):
         ax = axes_flat[i]
-        color = REGION_PALETTE[region_order.index(region) % len(REGION_PALETTE)]
+        color = region_palette(len(region_order))[region_order.index(region)]
         sub = summary[summary["best_region"] == region].sort_values("auc", ascending=False)
 
         for j, row in enumerate(sub.itertuples()):
@@ -112,10 +114,7 @@ def plot_roc_by_region(
     for ax in axes_flat[n:]:
         ax.axis("off")
 
-    fig.suptitle(
-        "One-vs-rest ROC for each characterizing analyte (best_region vs the rest, raw pixels)",
-        color=INK, fontsize=11,
-    )
+    fig.suptitle(title, color=INK, fontsize=11)
     fig.tight_layout()
     fig.savefig(outdir / "figures" / "characterizing_analytes_roc.svg", dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -132,9 +131,11 @@ def main():
         "computed by the `characterizing-analytes` command.",
     )
     parser.add_argument(
-        "--analytes-table", type=str, default="pca_output/tables/characterizing_analytes_stepwise.csv",
+        "--analytes-table", type=str, default=None,
         help="CSV produced by the `characterizing-analytes` command (any mode: threshold, "
-        "stepwise, or top-N-per-region — only the 'mz' and 'best_region' columns are needed).",
+        "stepwise, or top-N-per-region — only the 'mz' and 'best_region' columns are needed). "
+        "Default: <outdir>/tables/characterizing_analytes_stepwise.csv; a relative path is "
+        "resolved against --basedir.",
     )
     args = parser.parse_args()
 
@@ -148,12 +149,17 @@ def main():
     cfg = load_run_config(args.config, base_dir)
     region_order = list(cfg["region_files"].keys())
 
-    analytes_path = Path(args.analytes_table)
-    if not analytes_path.is_absolute():
-        analytes_path = base_dir / analytes_path
+    analytes_path = resolve_input_table(
+        args.analytes_table, "characterizing_analytes_stepwise.csv", base_dir, outdir
+    )
     print(f"1) Reading {analytes_path.name} (already-selected characterizing analytes)...")
     selected_df = pd.read_csv(analytes_path)
     print(f"   {len(selected_df)} analytes read")
+    if selected_df.empty:
+        print("\nNo characterizing analytes were selected, so there is nothing to compute ROC curves on.\n"
+              "This is a result, not an error: see characterizing_analytes_*_not_selected.csv for why "
+              "each analyte was excluded.")
+        return
 
     print("\n2) Rebuilding the pixel x m/z matrix and normalizing (log2 + auto-scaling)...")
     combined, _ = build_pixel_dataset(

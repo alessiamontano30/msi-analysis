@@ -54,22 +54,18 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.cm import ScalarMappable
 from sklearn.cluster import MiniBatchKMeans
 from scipy.cluster.hierarchy import linkage, leaves_list
 
 from .analysis import (
-    REGION_PALETTE,
+    region_palette,
     build_pixel_dataset,
     preprocess,
     load_run_config,
+    resolve_input_table,
 )
 
-# Same visual identity as the `heatmap` command
-DIVERGING_CMAP = LinearSegmentedColormap.from_list(
-    "blue_gray_red", ["#2a78d6", "#f0efec", "#e34948"], N=256
-)
 INK = "#0b0b0b"
 MUTED = "#898781"
 GRID = "#e1e0d9"
@@ -154,7 +150,7 @@ def plot_replicate_heatmap(
             boundaries.append(i)
     boundaries.append(n_pixels)
 
-    region_colors = dict(zip(region_order, REGION_PALETTE))
+    region_colors = dict(zip(region_order, region_palette(len(region_order))))
     band = np.zeros((1, n_pixels, 3))
     for start, end, region in zip(boundaries[:-1], boundaries[1:], [regions_seq[b] for b in boundaries[:-1]]):
         rgb = matplotlib.colors.to_rgb(region_colors[region])
@@ -182,7 +178,7 @@ def plot_replicate_heatmap(
         ax_band.axvline(b, color=SURFACE, linewidth=1.5)
 
     im = ax_heat.imshow(
-        data, aspect="auto", interpolation="nearest", cmap=DIVERGING_CMAP, vmin=-vmax, vmax=vmax
+        data, aspect="auto", interpolation="nearest", cmap="RdBu_r", vmin=-vmax, vmax=vmax
     )
     for b in boundaries[1:-1]:
         ax_heat.axvline(b - 0.5, color=SURFACE, linewidth=1.0)
@@ -203,7 +199,7 @@ def plot_replicate_heatmap(
         spine.set_color(GRID)
 
     cbar = fig.colorbar(
-        ScalarMappable(norm=im.norm, cmap=DIVERGING_CMAP), cax=ax_cbar, orientation="horizontal"
+        ScalarMappable(norm=im.norm, cmap="RdBu_r"), cax=ax_cbar, orientation="horizontal"
     )
     cbar.set_label("z-score (log2 + auto-scaling), per pixel", color=INK, fontsize=8)
     cbar.ax.tick_params(labelsize=7, colors=MUTED)
@@ -251,8 +247,9 @@ def main():
         help="'pc1' = order by PC1 score; 'kmeans' = scalable sub-clustering; 'both' = both (default)",
     )
     parser.add_argument("--n-clusters", type=int, default=50, help="Mini-clusters per region (only for --order-method kmeans)")
-    parser.add_argument("--pca-scores", type=str, default="pca_output/tables/pca_scores.csv")
-    parser.add_argument("--top-loadings", type=str, default="pca_output/tables/pca_loadings_top.csv")
+    parser.add_argument("--pca-scores", type=str, default=None,
+                        help="Default: <outdir>/tables/pca_scores.csv, written by the `analyze` command.")
+    parser.add_argument("--top-loadings", type=str, default=None, help="Default: <outdir>/tables/pca_loadings_top.csv, written by the `analyze` command.")
     parser.add_argument("--n-top", type=int, default=15)
     parser.add_argument("--dpi", type=int, default=200)
     parser.add_argument("--figwidth", type=float, default=16.0)
@@ -266,7 +263,9 @@ def main():
     (outdir / "tables").mkdir(parents=True, exist_ok=True)
 
     print("1) Reading top analytes from the PCA loadings (for highlighting)...")
-    top_loadings = pd.read_csv(args.top_loadings).head(args.n_top)
+    top_loadings = pd.read_csv(
+        resolve_input_table(args.top_loadings, "pca_loadings_top.csv", base_dir, outdir)
+    ).head(args.n_top)
     top_mz_set = set(f"{mz:.3f}" for mz in top_loadings["mz"].to_numpy())
 
     cfg = load_run_config(args.config, base_dir)
@@ -289,9 +288,7 @@ def main():
     for method in methods:
         print(f"\n3) Ordering columns (pixels) with method '{method}'...")
         if method == "pc1":
-            pca_scores_path = Path(args.pca_scores)
-            if not pca_scores_path.is_absolute():
-                pca_scores_path = base_dir / pca_scores_path
+            pca_scores_path = resolve_input_table(args.pca_scores, "pca_scores.csv", base_dir, outdir)
             order = order_by_pc1(scaled_df, pca_scores_path, region_order)
             title_suffix = "ordered by PC1 score within region"
             out_name = "heatmap_replicates_pc1order.svg"

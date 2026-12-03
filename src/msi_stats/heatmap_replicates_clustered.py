@@ -51,6 +51,7 @@ from .analysis import (
     build_pixel_dataset,
     preprocess,
     load_run_config,
+    resolve_input_table,
 )
 from .heatmap_replicates import plot_replicate_heatmap
 
@@ -86,7 +87,7 @@ def main():
         "sample different from this pancreas one. Without --config, uses this sample's defaults.",
     )
     parser.add_argument("--method", choices=["ward", "single", "centroid", "median"], default="ward")
-    parser.add_argument("--top-loadings", type=str, default="pca_output/tables/pca_loadings_top.csv")
+    parser.add_argument("--top-loadings", type=str, default=None, help="Default: <outdir>/tables/pca_loadings_top.csv, written by the `analyze` command.")
     parser.add_argument("--n-top", type=int, default=15)
     parser.add_argument("--dpi", type=int, default=200)
     parser.add_argument("--figwidth", type=float, default=16.0)
@@ -99,7 +100,9 @@ def main():
     (outdir / "figures").mkdir(parents=True, exist_ok=True)
 
     print("1) Reading top analytes from the PCA loadings (for highlighting)...")
-    top_loadings = pd.read_csv(args.top_loadings).head(args.n_top)
+    top_loadings = pd.read_csv(
+        resolve_input_table(args.top_loadings, "pca_loadings_top.csv", base_dir, outdir)
+    ).head(args.n_top)
     top_mz_set = set(f"{mz:.3f}" for mz in top_loadings["mz"].to_numpy())
 
     cfg = load_run_config(args.config, base_dir)

@@ -10,8 +10,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+import pytest
+
 from msi_stats.analysis import (
     _group_fine_mz,
+    _group_fine_mz_by_interval,
     load_run_config,
     load_average_file,
     load_region_pixel_matrix,
@@ -38,6 +41,32 @@ def test_group_fine_mz_single_group_when_all_close():
     assert list(groups[0]) == [0, 1, 2, 3]
 
 
+def test_group_fine_mz_by_interval_assigns_columns_to_peak_windows():
+    nominal_mz = np.array([100.0, 100.5, 150.0])
+    width_da = np.array([0.02, 0.02, 0.04])
+    # 100.021 sits just outside 100.0 +/- 0.02, but within the half-step margin
+    fine_mz = np.array([99.981, 99.991, 100.001, 100.011, 100.021, 100.49, 100.50, 100.51,
+                        149.97, 149.98, 149.99, 150.0, 150.01, 150.02, 150.03])
+    groups = _group_fine_mz_by_interval(fine_mz, nominal_mz, width_da)
+    assert [list(g) for g in groups] == [[0, 1, 2, 3, 4], [5, 6, 7], list(range(8, 15))]
+
+
+def test_group_fine_mz_by_interval_rejects_orphan_column():
+    nominal_mz = np.array([100.0, 150.0])
+    width_da = np.array([0.02, 0.02])
+    fine_mz = np.array([99.99, 100.0, 100.01, 125.0, 149.99, 150.0, 150.01])
+    with pytest.raises(ValueError, match="outside every peak interval: 125.0000"):
+        _group_fine_mz_by_interval(fine_mz, nominal_mz, width_da)
+
+
+def test_group_fine_mz_by_interval_rejects_overlapping_peaks():
+    nominal_mz = np.array([100.0, 100.03])
+    width_da = np.array([0.02, 0.02])
+    fine_mz = np.array([99.99, 100.0, 100.01, 100.02, 100.03, 100.04])
+    with pytest.raises(ValueError, match="more than one peak interval"):
+        _group_fine_mz_by_interval(fine_mz, nominal_mz, width_da)
+
+
 def test_load_run_config_defaults_without_config_path(tmp_path):
     cfg = load_run_config(None, tmp_path)
     assert cfg["region_files"] == DEFAULT_REGION_FILES
@@ -60,6 +89,7 @@ def test_load_average_file_parses_nominal_mz_and_avg_columns(synthetic_dataset):
     assert list(avg_df["mz"]) == synthetic_dataset["nominal_mz"]
     avg_cols = [c for c in avg_df.columns if c.startswith("avg_")]
     assert len(avg_cols) == len(synthetic_dataset["region_labels"])
+    assert (avg_df["width_da"] == 0.02).all()
 
 
 def test_load_region_pixel_matrix_groups_fine_columns_correctly(synthetic_dataset):
@@ -76,6 +106,22 @@ def test_load_region_pixel_matrix_groups_fine_columns_correctly(synthetic_datase
     assert df["Region"].unique().tolist() == [label]
     mz_cols = [c for c in df.columns if c not in ("Region", "Spot")]
     assert len(mz_cols) == synthetic_dataset["n_peaks"]
+
+
+def test_load_region_pixel_matrix_interval_and_gap_grouping_agree(synthetic_dataset):
+    base_dir = synthetic_dataset["base_dir"]
+    cfg = load_run_config(synthetic_dataset["config_path"], base_dir)
+    avg_df = load_average_file(base_dir / cfg["average_file"])
+    label, fname = next(iter(cfg["region_files"].items()))
+
+    by_interval = load_region_pixel_matrix(
+        base_dir / fname, label, avg_df["mz"].to_numpy(), width_da=avg_df["width_da"].to_numpy()
+    )
+    by_gap = load_region_pixel_matrix(
+        base_dir / fname, label, avg_df["mz"].to_numpy(),
+        gap_da=cfg["mz_gap_da"], match_tol_da=cfg["mz_match_tol_da"],
+    )
+    pd.testing.assert_frame_equal(by_interval, by_gap)
 
 
 def test_build_pixel_dataset_combines_all_regions(synthetic_dataset):

@@ -63,7 +63,7 @@ from sklearn.metrics import silhouette_score, silhouette_samples
 import umap
 
 from .analysis import (
-    REGION_PALETTE,
+    region_palette,
     build_pixel_dataset,
     preprocess,
     confidence_ellipse,
@@ -83,7 +83,7 @@ def plot_umap(
     for i, region in enumerate(region_labels):
         mask = regions.values == region
         x, y = embedding[mask, 0], embedding[mask, 1]
-        color = REGION_PALETTE[i % len(REGION_PALETTE)]
+        color = region_palette(len(region_labels))[i]
         confidence_ellipse(ax, x, y, n_std=1.96, facecolor=color, alpha=0.15, edgecolor=color, linewidth=1.5)
         ax.scatter(x, y, s=4, alpha=0.35, color=color, label=f"{region} (n={mask.sum()})", linewidths=0)
 

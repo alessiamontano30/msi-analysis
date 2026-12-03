@@ -38,7 +38,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from .analysis import (
-    REGION_PALETTE,
+    region_palette,
     load_average_file,
     load_run_config,
 )
@@ -100,7 +100,7 @@ def plot_region_markers(df: pd.DataFrame, region_order: list[str], top_n: int, o
         ax = axes[i // n_cols][i % n_cols]
         top = df[df["region"] == region].sort_values("log2fc", ascending=False).head(top_n)
         top = top.sort_values("log2fc")  # ascending order so barh reads bottom-to-top
-        color = REGION_PALETTE[i % len(REGION_PALETTE)]
+        color = region_palette(len(region_order))[i]
         ax.barh([f"{mz:.3f}" for mz in top["mz"]], top["log2fc"], color=color)
         ax.set_title(region, color=INK, fontsize=10)
         ax.set_xlabel("log2 fold change vs other regions", color=INK, fontsize=8)

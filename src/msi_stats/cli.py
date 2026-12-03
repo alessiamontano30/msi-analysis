@@ -26,6 +26,8 @@ from . import (
     region_markers,
     characterizing_analytes,
     characterizing_analytes_roc,
+    sample_level,
+    run_all,
 )
 
 COMMANDS = {
@@ -40,6 +42,8 @@ COMMANDS = {
     "region-markers": region_markers.main,
     "characterizing-analytes": characterizing_analytes.main,
     "characterizing-analytes-roc": characterizing_analytes_roc.main,
+    "sample-level": sample_level.main,
+    "run-all": run_all.main,
 }
 
 
