@@ -1,5 +1,7 @@
 # msi-stats — statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24786502.svg)](https://doi.org/10.5281/zenodo.24786502)
+
 Python pipeline for comparing spatial regions/clusters in MALDI mass spectrometry imaging data
 (exported from SCiLS Lab): PCA, t-SNE, UMAP, per-analyte statistical testing with FDR
 correction, selection of characterizing analytes per region, and ROC curves, plus a
@@ -191,6 +193,13 @@ CHANGELOG.md                               # changes between releases
 msi_config.example.json                    # configuration template to copy
 environment.yml                            # conda environment (used by the installers)
 ```
+
+## Citing
+
+If you use `msi-stats`, please cite it with its Zenodo DOI,
+[10.5281/zenodo.24786502](https://doi.org/10.5281/zenodo.24786502) (all versions; each release
+also has its own DOI). `CITATION.cff` has the full reference, and GitHub's "Cite this
+repository" button exports it.
 
 ## License
 
