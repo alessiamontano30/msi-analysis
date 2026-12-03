@@ -1,46 +1,37 @@
 """
-m/z x pixel heatmap WITHOUT per-region aggregation (no median/mean): each pixel stays an
-individual column. Extends the `heatmap` command (which instead collapses each region to a single
-column) for anyone who needs to see all the raw replicates, not a summary.
+m/z x pixel heatmap WITHOUT per-region aggregation: each pixel stays an individual column.
+Extends the `heatmap` command (which collapses each region to a single column) for anyone who
+needs to see all the pixels, not a summary.
 
-Scale of the problem: the 4 regions have 28,721 / 44,664 / 55,511 / 64,201 pixels respectively
-(~193,097 total). Classic hierarchical clustering on the columns (as the `heatmap` command does on
-the 4 aggregated columns) requires an O(n^2) pairwise distance matrix: for the largest region,
-that would need over 16 GB just for the distances — not feasible. Because of this, the columns
-are NOT clustered; they are instead ORDERED within each region using two alternative methods,
-both based on the same pixel x m/z matrix (log2 + auto-scaling) used for PCA:
+Scale: a dataset easily has hundreds of thousands of pixels. Classic hierarchical clustering
+of the columns requires an O(n^2) pairwise distance matrix (tens of GB for a region of
+~60,000 pixels), so here the columns are NOT clustered (see `heatmap-replicates-clustered` for
+an exact clustering); they are ORDERED within each region with one of two methods, both based
+on the same pixel x m/z matrix (log2 + auto-scaling) used for PCA:
 
   --order-method pc1      Orders pixels by their PC1 score (from
-                           pca_output/tables/pca_scores.csv, already computed and validated).
-                           Zero extra computation, reflects the axis of maximum variance
-                           already identified by PCA.
+                           pca_output/tables/pca_scores.csv, written by `analyze`).
+                           No extra computation; reflects the axis of maximum variance.
   --order-method kmeans   Scalable sub-clustering: MiniBatchKMeans (default 50 mini-clusters
                            per region) on the scaled matrix, then the mini-clusters are
-                           ordered among themselves via hierarchical clustering on the
-                           centroids (few elements -> feasible), and the pixels within each
-                           mini-cluster are ordered by distance to the centroid. Closer to a
-                           true pixel-by-pixel clustering, at a somewhat higher computational
-                           cost.
+                           ordered via hierarchical clustering on the centroids, and the
+                           pixels within each mini-cluster by distance to the centroid.
+                           Closer to a true pixel-by-pixel clustering, somewhat slower.
   --order-method both     (default) generates both figures, for comparison.
 
 The regions remain contiguous and are separated by a vertical line and a color band at the
-top (same palette used in the PCA score plot). The 45 m/z are in ascending nominal order (no
-row clustering: with only 45 rows, m/z order is already the most readable for a chemist
-anyway).
+top (same palette as the PCA score plot). The m/z are in ascending order (no row clustering).
 
-Note on resolution: at print/screen sizes it's not possible to show ~193,000 columns 1:1
-(it would require hundreds of inches of width). The image uses the full, non-aggregated raw
-data, but multiple pixel-columns get compressed into each column of the final image.
+Note on resolution: hundreds of thousands of columns cannot be shown 1:1; the image uses all
+the pixels, but several pixel-columns are compressed into each column of the final image.
 
 Usage:
     msi-stats heatmap-replicates                          # both methods (default)
     msi-stats heatmap-replicates --order-method pc1
     msi-stats heatmap-replicates --order-method kmeans --n-clusters 50
-    msi-stats heatmap-replicates --config msi_config.json  # on a different sample (see
-                                                           # msi_config.example.json)
+    msi-stats heatmap-replicates --config msi_config.json
 
-Requires: pandas, numpy, matplotlib, scikit-learn, scipy. Does not modify or overwrite
-the `heatmap` command.
+Requires: pandas, numpy, matplotlib, scikit-learn, scipy.
 """
 
 from __future__ import annotations
@@ -93,10 +84,9 @@ def order_by_kmeans(
         x = scaled_df.loc[mask, mz_cols].to_numpy()
 
         k = max(2, min(n_clusters, len(idx) // 50))
-        # On macOS with "Accelerate" BLAS, MiniBatchKMeans' internal matmul produces spurious
-        # warnings (divide by zero / overflow) without corrupting the result — the same
-        # harmless bug already documented for PCA in the `analyze` command (verified: centroids
-        # have no NaN/Inf, all clusters are populated).
+        # On macOS with the "Accelerate" BLAS, MiniBatchKMeans' internal matmul can emit
+        # spurious divide-by-zero/overflow RuntimeWarnings without affecting the result
+        # (centroids are finite and every cluster is populated).
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=RuntimeWarning, module="sklearn")
             km = MiniBatchKMeans(n_clusters=k, random_state=seed, n_init=10, batch_size=2048).fit(x)
@@ -239,8 +229,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument(
         "--order-method", choices=["pc1", "kmeans", "both"], default="both",

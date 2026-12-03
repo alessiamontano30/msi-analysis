@@ -1,20 +1,16 @@
 {
-  "_comment": "Configuration schema to reuse the pipeline on an MSI sample different from the development one. Copy this file, rename it (e.g. msi_config.json), update region_files and average_file with your sample's file names (in the same folder as this file), and pass it with --config to each script. mz_gap_da/mz_match_tol_da/pseudocount are optional: if omitted, the default values shown below are used. Fine m/z columns are grouped into peaks using the average file's 'Interval Width (+/- Da)' column; mz_gap_da/mz_match_tol_da are only used as a fallback when the export lacks that column. 'groups' is optional and only used by the sample-level command (and the sample part of run-all): it assigns each region/tissue to an experimental group; if omitted, the group is the region name up to its last underscore (IR_6 -> IR).",
-
+  "_comment": "Optional configuration. Without it, the SCiLS exports in the data folder are recognized automatically. Use it to choose the region labels, to say which average file to use, or to set experimental groups: copy this file into the data folder as msi_config.json (it is then picked up automatically) or pass it with --config. region_files: region label -> region CSV file name; average_file: the SCiLS average file. mz_gap_da/mz_match_tol_da/pseudocount are optional (defaults shown); fine m/z columns are grouped into peaks using the average file's 'Interval Width (+/- Da)' column, and mz_gap_da/mz_match_tol_da are only used when the export lacks it. 'groups' is optional and only used by sample-level (and the sample part of run-all): it assigns each region/tissue to an experimental group; if omitted, the group is the region name up to its last underscore (IR_6 -> IR).",
   "region_files": {
     "R1_name": "region_1_file_name-Total Ion Count.csv",
     "R2_name": "region_2_file_name-Total Ion Count.csv",
     "R3_name": "region_3_file_name-Total Ion Count.csv"
   },
-
   "average_file": "average_file_name.csv",
-
   "groups": {
     "R1_name": "control",
     "R2_name": "control",
     "R3_name": "treated"
   },
-
   "mz_gap_da": 0.05,
   "mz_match_tol_da": 0.01,
   "pseudocount": 1.0

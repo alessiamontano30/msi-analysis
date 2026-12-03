@@ -1,10 +1,10 @@
 """
 Comparative PCA between regions (clusters) from MS imaging (MALDI) data, SCiLS Lab style.
 
-Each "reg seg <N> tes tot-Total Ion Count.csv" file contains, for a single region (cluster),
-the intensity of many "fine" m/z columns for each pixel (row = pixel/spot). The fine columns
-are grouped (variable size, not always 4) around 45 nominal m/z values: the mean of a group's
-columns matches the m/z value reported in the "reg seg tutte_average.csv" file. This script:
+Each region file exported from SCiLS (e.g. "IR_6-Total Ion Count.csv") contains, for a single
+region, the intensity of many "fine" m/z columns for each pixel (row = pixel/spot). The fine
+columns are grouped (variable number per peak) around the nominal m/z values listed in the
+SCiLS average file, using each peak's integration interval. This command:
 
   1. Reads the N region files (N and the file names come from the configuration, see --config
      below), groups the fine columns into the nominal m/z values (using the average file as a
@@ -16,18 +16,18 @@ columns matches the m/z value reported in the "reg seg tutte_average.csv" file. 
   3. Runs a PCA on the pixels and produces:
        - a score plot (PC1 vs PC2, and optionally other PC pairs) colored by region, with 95%
          confidence ellipses per region;
-       - statistical analysis on the PCA scores: one-way ANOVA + post-hoc Tukey HSD for each
-         PC, and multivariate MANOVA on the first PCs, to check whether the regions separate
-         in a statistically significant way (with the corresponding effect sizes, given the
-         huge N of pixels that makes p-values almost always significant even for small
-         differences);
+       - statistics on the PCA scores: one-way ANOVA + post-hoc Tukey HSD for each PC, and
+         MANOVA on the first PCs, with effect sizes. With pixels as observations the p-values
+         are almost always tiny and are not inferential (pixels of one section are not
+         independent replicates): read the effect sizes. For inference between conditions use
+         `sample-level`;
        - a loading plot (PC1 vs PC2) highlighting the analytes (m/z) with the greatest impact
          on region separation, cross-referenced with the average file's per-region mean
          intensities to indicate in which region the analyte is most abundant.
   4. Saves all the tables (CSV) and figures (PNG) into an output folder.
 
 Usage:
-    msi-stats analyze                          # this project's pancreas sample (default)
+    msi-stats analyze                          # files in the current folder (auto-detected)
     msi-stats analyze --outdir pca_output --top-n 15 --max-points-per-region 4000
     msi-stats analyze --config msi_config.json  # on a different MSI sample (see
                                                 # msi_config.example.json for the schema)
@@ -55,16 +55,8 @@ from statsmodels.multivariate.manova import MANOVA
 
 
 # ----------------------------------------------------------------------------
-# Default configuration (file in the same folder as the script)
+# Configuration
 # ----------------------------------------------------------------------------
-
-DEFAULT_REGION_FILES = {
-    "R1_28711": "reg seg 28711 tes tot-Total Ion Count.csv",
-    "R2_44654": "reg seg 44654 tes tot-Total Ion Count.csv",
-    "R3_55501": "reg seg 55501 tes tot-Total Ion Count.csv",
-    "R4_64191": "reg seg 64191 tes tot-Total Ion Count.csv",
-}
-DEFAULT_AVERAGE_FILE = "reg seg tutte_average.csv"
 
 # Fallback m/z grouping, used only if the average file has no "Interval Width (+/- Da)" column
 MZ_GAP_DA = 0.05          # threshold (Da) to group fine columns into the same nominal m/z
@@ -72,25 +64,66 @@ MZ_MATCH_TOL_DA = 0.01    # tolerance to match a group to the average file's nom
 PSEUDOCOUNT = 1.0         # additive constant before log2, to handle intensity = 0
 
 
+REGION_SUFFIX = "-Total Ion Count"
+
+
+def _header_lines(path: Path, n: int = 40) -> list[str]:
+    lines = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for _ in range(n):
+            line = f.readline()
+            if not line:
+                break
+            lines.append(line)
+            if line.startswith("m/z"):
+                break
+    return lines
+
+
+def detect_config(data_dir: Path) -> dict:
+    """Recognizes the average file (header with 'Average intensity') and the region files
+    (every other SCiLS CSV with an 'm/z' header row)."""
+    average, regions = [], {}
+    for path in sorted(data_dir.glob("*.csv")):
+        lines = _header_lines(path)
+        if not lines or not lines[-1].startswith("m/z"):
+            continue
+        if "Average intensity" in lines[-1]:
+            average.append(path.name)
+            continue
+        label = path.stem
+        if label.endswith(REGION_SUFFIX):
+            label = label[: -len(REGION_SUFFIX)]
+        regions[label.strip()] = path.name
+
+    if len(average) != 1:
+        found = ", ".join(average) if average else "none"
+        raise SystemExit(
+            f"The folder must contain exactly one average file (SCiLS export with 'Average "
+            f"intensity' columns). Found: {found}.\n"
+            "If there are several, put an msi_config.json in the folder saying which one to use."
+        )
+    if len(regions) < 2:
+        raise SystemExit(f"At least 2 region files are needed, found {len(regions)} in {data_dir}.")
+    return {"region_files": regions, "average_file": average[0],
+            "mz_gap_da": MZ_GAP_DA, "mz_match_tol_da": MZ_MATCH_TOL_DA, "pseudocount": PSEUDOCOUNT}
+
+
 def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
     """Loads the run configuration: region -> file mapping, average file, m/z thresholds.
 
-    Without --config (config_path=None), uses the hardcoded defaults above for this
-    project's pancreas sample — unchanged behavior for the already-validated scripts.
-    To reuse the workflow on a different MSI sample, copy `msi_config.example.json`,
-    update 'region_files' (label -> region CSV file name) and 'average_file', and pass
-    the new file with --config. 'mz_gap_da', 'mz_match_tol_da' and 'pseudocount' are
-    optional in the JSON: if absent, this sample's same defaults are used. 'mz_gap_da' and
-    'mz_match_tol_da' only matter if the average file has no "Interval Width (+/- Da)" column.
+    Without --config (config_path=None), uses `msi_config.json` in the data folder if there is
+    one, otherwise recognizes the SCiLS exports in the data folder automatically
+    (`detect_config`). 'mz_gap_da', 'mz_match_tol_da' and 'pseudocount' are optional in the
+    JSON: if absent, the module defaults are used. 'mz_gap_da' and 'mz_match_tol_da' only
+    matter if the average file has no "Interval Width (+/- Da)" column.
     """
     if config_path is None:
-        return {
-            "region_files": DEFAULT_REGION_FILES,
-            "average_file": DEFAULT_AVERAGE_FILE,
-            "mz_gap_da": MZ_GAP_DA,
-            "mz_match_tol_da": MZ_MATCH_TOL_DA,
-            "pseudocount": PSEUDOCOUNT,
-        }
+        candidate = Path(base_dir) / "msi_config.json"
+        if not candidate.exists():
+            print(f"No --config given: recognizing the SCiLS exports in {Path(base_dir).resolve()}")
+            return {**detect_config(Path(base_dir)), "groups": None}
+        config_path = candidate
     config_path = Path(config_path)
     if not config_path.is_absolute():
         config_path = base_dir / config_path
@@ -144,7 +177,8 @@ def load_average_file(path: Path) -> pd.DataFrame:
     avg_cols = [c for c in df.columns if c.startswith("Average intensity")]
     rename = {}
     for c in avg_cols:
-        # "Average intensity (Peak Area) - reg seg 28711 tes tot - Total Ion Count" -> "28711"
+        # "Average intensity (Peak Area) - IR_6 - Total Ion Count" -> "IR_6"; the "reg seg" /
+        # "tes tot" words that SCiLS adds to segmentation-derived region names are dropped
         token = c.split(" - ")[1].replace("reg seg", "").replace("tes tot", "").strip()
         rename[c] = f"avg_{token}"
     df = df.rename(columns=rename)
@@ -174,7 +208,7 @@ def _group_fine_mz_by_interval(
     (nominal m/z +/- Interval Width) contains it; returns one block of column indices per
     nominal m/z, in the same order. Each interval is widened by half the sampling step of
     the fine columns, because a peak's first/last sample can sit just outside its window
-    (by < 0.001 Da in the pancreas data). Raises ValueError if a column falls in no interval
+    (by < 0.001 Da in the exports we tested). Raises ValueError if a column falls in no interval
     or in more than one, or if a peak gets no column."""
     margin = np.median(np.diff(fine_mz)) / 2
     inside = np.abs(fine_mz[:, None] - nominal_mz[None, :]) <= width_da[None, :] + margin
@@ -650,9 +684,9 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="JSON with {region_files, average_file, mz_gap_da?, mz_match_tol_da?, pseudocount?} to "
-        "reuse the workflow on a sample different from this pancreas one (see msi_config.example.json). "
-        "Without --config, uses this sample's defaults (unchanged behavior).",
+        help="JSON with {region_files, average_file, mz_gap_da?, mz_match_tol_da?, pseudocount?, groups?} "
+        "(see msi_config.example.json). Without --config: msi_config.json in --basedir if present, "
+        "otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument("--top-n", type=int, default=15, help="Number of analytes (m/z) to highlight in the loadings")
     parser.add_argument(

@@ -1,39 +1,31 @@
 """
-Like the `heatmap-replicates` command, but with a true EXACT hierarchical clustering (not
-approximated) of the pixels within each region, instead of ordering by PC1 or the
-MiniBatchKMeans sub-clustering.
+Like the `heatmap-replicates` command, but with an EXACT hierarchical clustering of the
+pixels within each region, instead of ordering them by PC1 or by MiniBatchKMeans
+sub-clusters.
 
-Why a different library is needed: `scipy.cluster.hierarchy.linkage` always calls `pdist()`
-internally, regardless of the chosen method (verified by reading the scipy 1.15 source) —
-so it ALWAYS requires O(n^2) memory. For the largest region in this dataset (64,201 pixels),
-that would need over 30 GB just for the distance matrix, but this machine has 24 GB total:
-not feasible.
+Why a different library is needed: `scipy.cluster.hierarchy.linkage` computes the full
+pairwise distance matrix (`pdist`) whatever the method, so it needs O(n^2) memory: over 30 GB
+for a region of ~64,000 pixels.
 
-`fastcluster.linkage_vector` (pip install fastcluster) instead implements an algorithm that,
-for the Euclidean-reducible methods 'single', 'centroid', 'median', 'ward', works directly on
-the raw points (not on a precomputed distance matrix) and uses O(n*d) memory instead of
-O(n^2): tested on this data, it stays at a few hundred MB even at 64,201 pixels, versus tens
-of GB with scipy. Time remains O(n^2) (about 100s for the 64,201-pixel region, ~4 minutes
-total for the 4 regions), but the constant is small (C++ implementation).
+`fastcluster.linkage_vector` instead implements, for the Euclidean-reducible methods
+'single', 'centroid', 'median' and 'ward', an algorithm that works on the raw points with
+O(n*d) memory: a few hundred MB at ~64,000 pixels. Time remains O(n^2) (about 100 s for a
+~64,000-pixel region on a laptop), with a small constant (C++ implementation).
 
-Note on the method: 'average' (used in the `heatmap` command for per-region aggregation) does NOT
-have an equivalent memory-saving algorithm in fastcluster — only single/centroid/median/ward
-have one. For an EXACT clustering of all pixels at this scale, the default is therefore 'ward'
-(minimizes within-cluster variance, Euclidean like the auto-scaling already used, standard in
-the omics/mass-spectrometry literature) rather than 'average'. This is a deliberate method
-change compared to the project's other heatmaps, required for computational feasibility.
+Note on the method: 'average' (used by the `heatmap` command on the per-region aggregates)
+has no memory-saving algorithm in fastcluster. The default here is therefore 'ward'
+(minimizes within-cluster variance; Euclidean, consistent with the auto-scaling), a deliberate
+difference from the aggregated heatmap, required for feasibility.
 
 Usage:
     msi-stats heatmap-replicates-clustered                  # ward (default)
     msi-stats heatmap-replicates-clustered --method single  # other methods available
     msi-stats heatmap-replicates-clustered --method centroid
     msi-stats heatmap-replicates-clustered --method median
-    msi-stats heatmap-replicates-clustered --config msi_config.json  # on a different
-                                                                     # sample (see
-                                                                     # msi_config.example.json)
+    msi-stats heatmap-replicates-clustered --config msi_config.json
 
 Requires: fastcluster, pandas, numpy, matplotlib, scipy. Reuses functions from the `analysis`
-and `heatmap_replicates` modules without modifying them.
+and `heatmap_replicates` modules.
 """
 
 from __future__ import annotations
@@ -83,8 +75,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument("--method", choices=["ward", "single", "centroid", "median"], default="ward")
     parser.add_argument("--top-loadings", type=str, default=None, help="Default: <outdir>/tables/pca_loadings_top.csv, written by the `analyze` command.")

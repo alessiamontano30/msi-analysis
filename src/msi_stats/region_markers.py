@@ -1,22 +1,19 @@
 """
-Top characteristic analytes (m/z) for each region: for each region, which m/z have an average
-intensity much higher there than in all the other regions combined — not just "the maximum
-among the values", but how specific they are to that region.
+Top characteristic analytes (m/z) for each region: which m/z have an average intensity much
+higher there than in all the other regions combined, i.e. how specific they are to that
+region, not just whether that region has the maximum value.
 
-Uses the per-region average intensities already present in the average file (reg seg
-tutte_average.csv, the same source the `analyze` command uses for 'region_highest_avg_intensity'
-in the loadings), not the raw pixel x m/z matrices: much faster, no need to re-read the huge
-per-region CSVs, since the average already precomputed by SCiLS is enough here.
+Uses the per-region average intensities in the SCiLS average file (the same source the
+`analyze` command uses for 'region_highest_avg_intensity' in the loadings), not the per-pixel
+matrices: much faster, as the averages precomputed by SCiLS are enough here.
 
 Specificity metric: log2 fold change between the region's average intensity and the MEAN of
 the other regions: log2fc = log2( (avg_region + pseudocount) / (mean(avg_others) +
-pseudocount) ). A high value means the analyte is much more intense in that region than in the
-others combined — different (and stricter) from simply "it's the maximum among the values",
-which can happen even with minimal differences between regions.
+pseudocount) ). A high value means the analyte is much more intense in that region than in
+the others combined.
 
-For the statistical rigor (p/q-value, effect size) of a single m/z, cross-reference with
-pca_output/tables/fdr_per_analyte.csv (the `fdr` command) — here only the direction and
-magnitude of the per-region specificity are examined, not significance.
+This gives the direction and magnitude of the specificity, not its significance: for the
+per-analyte statistics see the `fdr` / `fdr-pseudobulk` commands.
 
 Usage:
     msi-stats region-markers
@@ -49,9 +46,8 @@ MUTED = "#898781"
 
 def map_avg_cols_to_labels(avg_cols: list[str], region_files: dict[str, str]) -> dict[str, str]:
     """The avg_<token> columns from the average file are derived from the SCiLS file name
-    (e.g. 'avg_64191' from 'reg seg 64191 tes tot...csv'); this reconstructs the mapping to
-    the region labels used everywhere in the project (e.g. 'R4_64191'), by looking for the
-    token inside the file name."""
+    (e.g. 'avg_IR_6' from 'IR_6-Total Ion Count.csv'); this reconstructs the mapping to the
+    region labels of the configuration by looking for the token inside the file name."""
     mapping = {}
     for col in avg_cols:
         token = col.replace("avg_", "")
@@ -124,8 +120,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument("--top-n", type=int, default=10, help="How many m/z per region to show")
     args = parser.parse_args()

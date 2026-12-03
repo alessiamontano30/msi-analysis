@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from msi_stats.run_all import detect_config
+from msi_stats.analysis import detect_config
 from msi_stats.sample_level import (
     build_sample_matrix,
     default_group,
@@ -59,8 +59,8 @@ def test_match_average_columns_by_label_and_by_file_name():
     assert match_average_columns({"IR_6": "IR_6-Total Ion Count.csv"}, ["IR_6", "IR_11"]) == {"IR_6": "IR_6"}
     # config label differs from the SCiLS name: falls back to the file name
     assert match_average_columns(
-        {"R1_17759": "reg seg 28711 tes tot-Total Ion Count.csv"}, ["28711", "55501"]
-    ) == {"R1_17759": "28711"}
+        {"tumor_1": "reg seg 1234 tes tot-Total Ion Count.csv"}, ["1234", "5678"]
+    ) == {"tumor_1": "1234"}
     with pytest.raises(SystemExit):
         match_average_columns({"X_1": "X_1-Total Ion Count.csv"}, ["IR_6"])
 

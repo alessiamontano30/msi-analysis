@@ -14,21 +14,33 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 
 1. Groups the fine columns into real nominal peaks (by each peak's SCiLS integration interval)
    and builds a pixel × m/z matrix, with log2 + auto-scaling normalization.
-2. Runs PCA with region-separation statistics (ANOVA, Tukey HSD, MANOVA).
+2. Runs PCA with region-separation statistics (ANOVA, Tukey HSD, MANOVA, effect sizes).
 3. Offers complementary non-linear embeddings (t-SNE, UMAP) with embedding-quality statistics
-   (trustworthiness, silhouette) and region-separation tests.
+   (trustworthiness, silhouette) and region-separation statistics.
 4. Generates aggregated and per-pixel heatmaps (with scalable exact hierarchical clustering via
    `fastcluster` for hundreds of thousands of pixels).
-5. Tests which analytes (m/z) differ significantly between regions, with FDR correction
-   (Benjamini-Hochberg) — both on raw pixels and on pseudo-replicates (to avoid
-   pseudo-replication caused by spatial autocorrelation between pixels).
-6. Selects the "characterizing" analytes for each region (statistical criterion + effect-size
-   criterion) and visualizes them as a dot plot, with supporting ROC/AUC curves.
+5. Ranks the analytes (m/z) by how much they differ between regions: per-analyte tests with
+   Benjamini-Hochberg FDR and effect sizes, on raw pixels and on pseudo-replicates
+   (per-region sub-clusters of pixels).
+6. Selects the "characterizing" analytes for each region (q-value + effect-size criterion)
+   and visualizes them as a dot plot, with supporting ROC/AUC curves.
 7. Compares experimental groups at the sample level (one point per tissue, from the average
    file), MetaboAnalyst-style: ANOVA/t-test + FDR, volcano plots, PCA + PERMANOVA, PLS-DA with
    leave-one-out cross-validation and permutation test, clustered heatmaps, Random Forest,
-   K-means. Pixels are not independent replicates: this is the analysis to use when the
-   question is whether conditions differ.
+   K-means.
+
+### How to read the statistics
+
+- **Per pixel (steps 2-6) is descriptive.** Pixels, and sub-clusters of pixels, from the same
+  tissue section are not independent biological replicates, so their p/q-values are not
+  calibrated: with pixels almost everything is significant, and with pseudo-replicates the
+  values depend on the number of sub-clusters (`--n-clusters`). In addition, if the regions
+  are segments computed from the same spectra (e.g. SCiLS segmentation), asking which m/z
+  differ between them is circular. Use these results to rank and describe the analytes,
+  together with the effect size and the AUC.
+- **Per sample (step 7) is inferential.** Each tissue is one observation, so this is the
+  analysis to use to test whether experimental conditions differ. It needs at least 2
+  (better 3 or more) tissues per group.
 
 ## Requirements
 
@@ -159,7 +171,8 @@ pip install pytest  # or: conda install -c conda-forge pytest (already in enviro
 pytest tests/
 ```
 
-It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`), a full
+They also run automatically on Linux, macOS and Windows on every push (GitHub Actions,
+`.github/workflows/tests.yml`). It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`), a full
 end-to-end run of the per-pixel commands in their dependency order
 (`tests/test_pipeline_integration.py`), datasets with many regions
 (`tests/test_heatmap_many_regions.py`), input paths resolved independently of the working
@@ -174,6 +187,7 @@ tests/                                     # automated test suite (synthetic dat
 windows/                                   # double-click installer/launcher + instructions for Windows
 mac_linux/                                 # same for macOS/Linux
 pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point
+CHANGELOG.md                               # changes between releases
 msi_config.example.json                    # configuration template to copy
 environment.yml                            # conda environment (used by the installers)
 ```
