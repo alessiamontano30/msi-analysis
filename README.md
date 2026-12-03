@@ -2,9 +2,10 @@
 
 Python pipeline for comparing spatial regions/clusters in MALDI mass spectrometry imaging data
 (exported from SCiLS Lab): PCA, t-SNE, UMAP, per-analyte statistical testing with FDR
-correction, selection of characterizing analytes per region, and ROC curves — with an optional
-graphical interface (`pipeline_app.py`) that runs the whole pipeline without needing the
-command line.
+correction, selection of characterizing analytes per region, and ROC curves, plus a
+MetaboAnalyst-style comparison of experimental groups with one point per tissue. One command
+(`msi-stats run-all`) runs everything; double-click launchers for Windows, macOS and Linux do
+the same without a terminal.
 
 ## What it does
 
@@ -31,7 +32,11 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 
 ## Requirements
 
-- [conda](https://docs.conda.io/) (Miniconda or Anaconda)
+- [conda](https://docs.conda.io/): [Miniforge](https://github.com/conda-forge/miniforge)
+  recommended (Miniconda or Anaconda also work). The double-click installers install it for you
+  on macOS/Linux and explain how on Windows.
+- RAM: 16 GB for a typical dataset (~10 tissues, ~300,000 pixels); 32 GB recommended for ~30
+  tissues (~1 million pixels).
 - Your own SCiLS export files (not included in this repository — see "Preparing your data"
   below)
 
@@ -55,18 +60,26 @@ Without conda, `pip install -e .` alone will pull in the core dependencies from 
 
 ## Preparing your data
 
-1. Copy `msi_config.example.json`, rename it (e.g. `msi_config.json`), and place it in the
-   project's root folder (the same folder as this README, not inside `script/`).
-2. In the same place, copy the region CSV files exported from SCiLS and the "average" file.
-3. Edit `msi_config.json`:
+Put the region CSV files exported from SCiLS (one per region/tissue, e.g.
+`IR_6-Total Ion Count.csv`) and the "average" file in one folder. For `msi-stats run-all` and
+the double-click launchers that is all: the files are recognized automatically and the
+configuration used is saved as `msi_config_used.json` in the results folder.
+
+To run single commands, or to set things the automatic detection can't guess, write a config:
+
+1. Copy `msi_config.example.json` into the data folder and rename it `msi_config.json`.
+2. Edit it:
    - `region_files`: maps a region label (e.g. `"R1_name"`) → the CSV filename for that region.
    - `average_file`: the average file's name.
+   - `groups`: optional, region label → experimental group, used by the sample-level
+     analysis. Without it the group is the region name up to its last underscore
+     (`IR_6` → `IR`); each group needs at least 2 tissues.
    - `mz_gap_da` / `mz_match_tol_da` / `pseudocount`: optional, sensible defaults already set.
      Fine m/z columns are assigned to peaks using the average file's `Interval Width (+/- Da)`;
      `mz_gap_da` / `mz_match_tol_da` are only a fallback for exports without that column.
 
-Data files should never be placed inside `script/` and should never be committed to git (see
-`.gitignore`) — they stay local to each user/sample.
+Data files should never be committed to git (see `.gitignore`): they stay local to each
+user/sample.
 
 ## Usage — everything with one command
 
@@ -83,6 +96,12 @@ groups for the sample-level part are taken from the region names (`IR_6` → `IR
 optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
 steps.
 
+How long it takes, measured on a 24 GB laptop: about 20 minutes for 9 tissues (~300,000
+pixels) without t-SNE/UMAP; for ~1 million pixels (30 tissues) every step completes, the
+slowest being UMAP (~26 min), t-SNE and exact per-pixel clustering (under an hour each), with a
+peak of ~11 GB of RAM. Steps can run for minutes without printing anything: they are working,
+not stuck.
+
 **Users without programming experience** (instructions in Italian):
 - Windows: see `windows/ISTRUZIONI.txt`: `windows/INSTALLA.bat` installs everything once,
   `windows/AVVIA_ANALISI.bat` runs the analysis with a double click.
@@ -98,7 +117,9 @@ streamlit run pipeline_app.py
 
 A page opens in your browser: select your configuration file in the sidebar, check the outputs
 you need (dependencies between steps are resolved automatically), and click "Run". Live logs,
-downloadable tables and figures at the end.
+downloadable tables and figures at the end. The interface covers the per-pixel steps only; for
+the sample-level analysis and for large datasets use `run-all` (very large figures, such as
+UMAP/t-SNE scatter plots of a million pixels, can make the browser page slow).
 
 ## Usage — command line
 
@@ -126,21 +147,26 @@ msi-stats sample-level --config msi_config.json
 if you change upstream parameters. Run `msi-stats` on its own to list every available command,
 and `msi-stats <command> --help` for that command's full list of options.
 
-Output: tables in `pca_output/tables/`, figures in `pca_output/figures/`.
+Output: tables in `pca_output/tables/`, figures in `pca_output/figures/` (`sample-level`:
+`sample_level_output/`, or the folder given with `--outdir`). Every command resolves the
+tables written by earlier steps under `--outdir`, so they can be launched from any folder.
 
 ## Running the tests
 
-The test suite runs against a small synthetic dataset (generated on the fly, not real MSI
-data) and takes well under a minute:
+The test suite runs against small synthetic datasets (generated on the fly, not real MSI
+data) and takes a few minutes:
 
 ```bash
 pip install pytest  # or: conda install -c conda-forge pytest (already in environment.yml)
 pytest tests/
 ```
 
-It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`) and a
-full end-to-end run of all 11 CLI commands in their dependency order
-(`tests/test_pipeline_integration.py`).
+It covers the core parsing/preprocessing functions (`tests/test_core_functions.py`), a full
+end-to-end run of the per-pixel commands in their dependency order
+(`tests/test_pipeline_integration.py`), datasets with many regions
+(`tests/test_heatmap_many_regions.py`), input paths resolved independently of the working
+folder (`tests/test_input_paths.py`), and the sample-level analysis and `run-all`
+(`tests/test_sample_level_and_run_all.py`).
 
 ## Repository structure
 
