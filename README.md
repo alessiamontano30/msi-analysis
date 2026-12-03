@@ -40,7 +40,44 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 - Your own SCiLS export files (not included in this repository — see "Preparing your data"
   below)
 
-## Installation
+## Recommended: run the whole analysis in one go
+
+This is the preferred way to use the pipeline. Put the region CSV files exported from SCiLS
+(one per region/tissue, e.g. `IR_6-Total Ion Count.csv`) and the "average" file in one folder,
+then:
+
+**With a double click (no terminal, instructions in Italian):**
+- Windows: `windows/INSTALLA.bat` once to install, then `windows/AVVIA_ANALISI.bat`
+  (see `windows/ISTRUZIONI.txt`).
+- macOS/Linux: `mac_linux/INSTALLA.command` once to install (it also installs Miniforge if
+  missing), then `mac_linux/AVVIA_ANALISI.command` (double click on macOS,
+  `./AVVIA_ANALISI.command` from a terminal on Linux; see `mac_linux/ISTRUZIONI.txt`).
+
+A window asks for the data folder; nothing else needs to be set.
+
+**From a terminal** (after the installation below):
+
+```bash
+msi-stats run-all "path/to/data folder"
+```
+
+The files are recognized automatically (the configuration used is saved as
+`msi_config_used.json` in the results folder), or put an `msi_config.json` in the folder. It
+runs every per-pixel step and then the sample-level analysis, shows each step's output live,
+keeps going if one step fails
+(skipping only the steps that depend on it), and writes everything into a new
+`results_<date-time>` folder inside the data folder, with a `run_summary.txt`. Experimental
+groups for the sample-level part are taken from the region names (`IR_6` → `IR`) or from an
+optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
+steps.
+
+How long it takes, measured on a 24 GB laptop: about 20 minutes for 9 tissues (~300,000
+pixels) without t-SNE/UMAP; for ~1 million pixels (30 tissues) every step completes, the
+slowest being UMAP (~26 min), t-SNE and exact per-pixel clustering (under an hour each), with a
+peak of ~11 GB of RAM. Steps can run for minutes without printing anything: they are working,
+not stuck.
+
+## Installation (for `run-all` from a terminal and for single commands)
 
 ```bash
 conda env create -f environment.yml
@@ -48,24 +85,23 @@ conda activate msi-stats
 pip install -e .
 ```
 
-This installs the `msi-stats` package and its `msi-stats` command-line tool. Two optional
-extras are available if you need them:
+This installs the `msi-stats` package and its `msi-stats` command-line tool. For the test
+suite, add the optional development extra:
 
 ```bash
-pip install -e ".[gui]"   # + Streamlit, for pipeline_app.py
-pip install -e ".[dev]"   # + pytest, for the test suite
+pip install -e ".[dev]"   # + pytest
 ```
 
 Without conda, `pip install -e .` alone will pull in the core dependencies from PyPI.
 
-## Preparing your data
+## Alternative: run single steps with the `msi-stats` package
 
-Put the region CSV files exported from SCiLS (one per region/tissue, e.g.
-`IR_6-Total Ion Count.csv`) and the "average" file in one folder. For `msi-stats run-all` and
-the double-click launchers that is all: the files are recognized automatically and the
-configuration used is saved as `msi_config_used.json` in the results folder.
+The same analyses are available as separate subcommands of the installed package, for
+running only some steps, changing their options, or using the functions from Python.
 
-To run single commands, or to set things the automatic detection can't guess, write a config:
+### Configuration file
+
+Needed for single commands, and optional with `run-all` (e.g. to set `groups`):
 
 1. Copy `msi_config.example.json` into the data folder and rename it `msi_config.json`.
 2. Edit it:
@@ -81,50 +117,10 @@ To run single commands, or to set things the automatic detection can't guess, wr
 Data files should never be committed to git (see `.gitignore`): they stay local to each
 user/sample.
 
-## Usage — everything with one command
+### Commands
 
-```bash
-msi-stats run-all "path/to/data folder"
-```
-
-The data folder must contain the SCiLS region CSVs and the average file; they are recognized
-automatically (or put an `msi_config.json` in the folder). It runs every per-pixel step and
-then the sample-level analysis, shows each step's output live, keeps going if one step fails
-(skipping only the steps that depend on it), and writes everything into a new
-`results_<date-time>` folder inside the data folder, with a `run_summary.txt`. Experimental
-groups for the sample-level part are taken from the region names (`IR_6` → `IR`) or from an
-optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
-steps.
-
-How long it takes, measured on a 24 GB laptop: about 20 minutes for 9 tissues (~300,000
-pixels) without t-SNE/UMAP; for ~1 million pixels (30 tissues) every step completes, the
-slowest being UMAP (~26 min), t-SNE and exact per-pixel clustering (under an hour each), with a
-peak of ~11 GB of RAM. Steps can run for minutes without printing anything: they are working,
-not stuck.
-
-**Users without programming experience** (instructions in Italian):
-- Windows: see `windows/ISTRUZIONI.txt`: `windows/INSTALLA.bat` installs everything once,
-  `windows/AVVIA_ANALISI.bat` runs the analysis with a double click.
-- macOS/Linux: see `mac_linux/ISTRUZIONI.txt`: `mac_linux/INSTALLA.command` installs
-  everything once (including Miniforge, if missing), `mac_linux/AVVIA_ANALISI.command` runs the
-  analysis (double click on macOS, `./AVVIA_ANALISI.command` from a terminal on Linux).
-
-## Usage — graphical interface
-
-```bash
-streamlit run pipeline_app.py
-```
-
-A page opens in your browser: select your configuration file in the sidebar, check the outputs
-you need (dependencies between steps are resolved automatically), and click "Run". Live logs,
-downloadable tables and figures at the end. The interface covers the per-pixel steps only; for
-the sample-level analysis and for large datasets use `run-all` (very large figures, such as
-UMAP/t-SNE scatter plots of a million pixels, can make the browser page slow).
-
-## Usage — command line
-
-Run these from the project's root folder (the same folder as your `msi_config.json` and data
-files). Recommended order (the first four produce the core outputs; the rest are complementary
+Run these from the data folder (where `msi_config.json` is), or point to it with
+`--basedir`. Recommended order (the first four produce the core outputs; the rest are complementary
 analyses, mostly independent of each other):
 
 ```bash
@@ -173,7 +169,6 @@ folder (`tests/test_input_paths.py`), and the sample-level analysis and `run-all
 ```
 src/msi_stats/                             # the installable package (one module per command + CLI dispatcher)
 tests/                                     # automated test suite (synthetic data)
-pipeline_app.py                            # graphical interface (Streamlit)
 windows/                                   # double-click installer/launcher + instructions for Windows
 mac_linux/                                 # same for macOS/Linux
 pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point

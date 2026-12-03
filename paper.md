@@ -165,8 +165,7 @@ real, unpublished acquisition data, and a change that breaks the interaction bet
 is caught even when no single function's behavior changed. The scalability results above were
 measured, not assumed, before being adopted as defaults. Finally, MSI researchers are not
 always programmers: the double-click launchers install the environment and run the complete
-analysis without a terminal, and an optional Streamlit interface runs the per-pixel steps with
-automatic dependency resolution, so the statistical rigor built into the package is not gated
+analysis without a terminal, so the statistical rigor built into the package is not gated
 behind command-line familiarity.
 
 # AI usage disclosure

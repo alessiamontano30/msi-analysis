@@ -6,7 +6,6 @@ statsmodels>=0.14
 matplotlib>=3.10
 seaborn>=0.13
 umap-learn>=0.5
-streamlit>=1.30
 pytest>=8.0
 
 # fastcluster does not always have a precompiled wheel for every platform on PyPI: pip may
