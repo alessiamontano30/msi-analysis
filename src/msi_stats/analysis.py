@@ -66,6 +66,7 @@ DEFAULT_REGION_FILES = {
 }
 DEFAULT_AVERAGE_FILE = "reg seg tutte_average.csv"
 
+# Fallback m/z grouping, used only if the average file has no "Interval Width (+/- Da)" column
 MZ_GAP_DA = 0.05          # threshold (Da) to group fine columns into the same nominal m/z
 MZ_MATCH_TOL_DA = 0.01    # tolerance to match a group to the average file's nominal m/z
 PSEUDOCOUNT = 1.0         # additive constant before log2, to handle intensity = 0
@@ -79,7 +80,8 @@ def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
     To reuse the workflow on a different MSI sample, copy `msi_config.example.json`,
     update 'region_files' (label -> region CSV file name) and 'average_file', and pass
     the new file with --config. 'mz_gap_da', 'mz_match_tol_da' and 'pseudocount' are
-    optional in the JSON: if absent, this sample's same defaults are used.
+    optional in the JSON: if absent, this sample's same defaults are used. 'mz_gap_da' and
+    'mz_match_tol_da' only matter if the average file has no "Interval Width (+/- Da)" column.
     """
     if config_path is None:
         return {
@@ -92,7 +94,8 @@ def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
     config_path = Path(config_path)
     if not config_path.is_absolute():
         config_path = base_dir / config_path
-    with open(config_path, encoding="utf-8") as f:
+    # utf-8-sig: also accepts files saved with a BOM (e.g. by Windows Notepad)
+    with open(config_path, encoding="utf-8-sig") as f:
         cfg = json.load(f)
     return {
         "region_files": cfg["region_files"],
@@ -100,7 +103,23 @@ def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
         "mz_gap_da": cfg.get("mz_gap_da", MZ_GAP_DA),
         "mz_match_tol_da": cfg.get("mz_match_tol_da", MZ_MATCH_TOL_DA),
         "pseudocount": cfg.get("pseudocount", PSEUDOCOUNT),
+        # Optional region -> experimental group mapping, only used by `sample-level`.
+        "groups": cfg.get("groups"),
     }
+
+
+def resolve_input_table(path_arg: str | None, default_name: str, base_dir: Path, outdir: Path) -> Path:
+    """Path of a table produced by an earlier command (e.g. pca_loadings_top.csv).
+
+    Not given -> <outdir>/tables/<default_name>, i.e. where the earlier command wrote it with
+    the same --basedir/--outdir. Given as a relative path -> resolved against --basedir, like
+    the config and region files. Never resolved against the current working directory, so the
+    result doesn't depend on where the command is launched from.
+    """
+    if path_arg is None:
+        return outdir / "tables" / default_name
+    path = Path(path_arg)
+    return path if path.is_absolute() else base_dir / path
 
 
 # ----------------------------------------------------------------------------
@@ -117,10 +136,11 @@ def _find_header_row(path: Path) -> int:
 
 def load_average_file(path: Path) -> pd.DataFrame:
     """Reads the *_average.csv file: one row per nominal m/z, with average intensity per
-    region, SCiLS color and name (if annotated)."""
+    region, SCiLS color and name (if annotated), and the peak's integration half-width
+    ('width_da', from "Interval Width (+/- Da)") when the export includes it."""
     header_idx = _find_header_row(path)
     df = pd.read_csv(path, sep=";", skiprows=header_idx, decimal=".")
-    df = df.rename(columns={"m/z": "mz"})
+    df = df.rename(columns={"m/z": "mz", "Interval Width (+/- Da)": "width_da"})
     avg_cols = [c for c in df.columns if c.startswith("Average intensity")]
     rename = {}
     for c in avg_cols:
@@ -128,7 +148,7 @@ def load_average_file(path: Path) -> pd.DataFrame:
         token = c.split(" - ")[1].replace("reg seg", "").replace("tes tot", "").strip()
         rename[c] = f"avg_{token}"
     df = df.rename(columns=rename)
-    keep = ["mz", "Color", "Name"] + list(rename.values())
+    keep = ["mz"] + (["width_da"] if "width_da" in df.columns else []) + ["Color", "Name"] + list(rename.values())
     return df[keep].sort_values("mz").reset_index(drop=True)
 
 
@@ -147,39 +167,160 @@ def _group_fine_mz(fine_mz: np.ndarray, gap_da: float = MZ_GAP_DA) -> list[np.nd
     return groups
 
 
+def _group_fine_mz_by_interval(
+    fine_mz: np.ndarray, nominal_mz: np.ndarray, width_da: np.ndarray
+) -> list[np.ndarray]:
+    """Assigns each fine m/z column to the peak whose SCiLS integration interval
+    (nominal m/z +/- Interval Width) contains it; returns one block of column indices per
+    nominal m/z, in the same order. Each interval is widened by half the sampling step of
+    the fine columns, because a peak's first/last sample can sit just outside its window
+    (by < 0.001 Da in the pancreas data). Raises ValueError if a column falls in no interval
+    or in more than one, or if a peak gets no column."""
+    margin = np.median(np.diff(fine_mz)) / 2
+    inside = np.abs(fine_mz[:, None] - nominal_mz[None, :]) <= width_da[None, :] + margin
+    hits = inside.sum(axis=1)
+
+    lines = []
+    if (hits == 0).any():
+        lines.append(
+            f"- {(hits == 0).sum()} fine m/z fall outside every peak interval: "
+            + ", ".join(f"{mz:.4f}" for mz in fine_mz[hits == 0])
+        )
+    if (hits > 1).any():
+        lines.append(
+            f"- {(hits > 1).sum()} fine m/z fall in more than one peak interval (overlapping peaks): "
+            + ", ".join(
+                f"{fine_mz[k]:.4f} ({' / '.join(f'{mz:.3f}' for mz in nominal_mz[inside[k]])})"
+                for k in np.where(hits > 1)[0]
+            )
+        )
+    empty = ~inside.any(axis=0)
+    if empty.any():
+        lines.append(
+            f"- {empty.sum()} m/z of the average file have no fine column in their interval: "
+            + ", ".join(f"{mz:.3f}" for mz in nominal_mz[empty])
+        )
+    if lines:
+        raise ValueError(
+            f"fine m/z columns don't match the average file's peak intervals "
+            f"(Interval Width + {margin:.4f} Da margin):\n" + "\n".join(lines)
+        )
+    return [np.where(inside[:, j])[0] for j in range(len(nominal_mz))]
+
+
+def diagnose_mz_grouping(
+    fine_mz: np.ndarray, nominal_mz: np.ndarray, gap_da: float, match_tol_da: float
+) -> str:
+    """Explains why the fine m/z columns of a region file don't group cleanly into the
+    average file's nominal m/z: which nominal m/z are missing, split into several groups
+    (gap too small) or merged with a neighbour (gap too large), which groups are too far from
+    their nominal value (match tolerance too strict), and which mz_gap_da / mz_match_tol_da
+    values would work for this file. Each fine column is attributed to its nearest nominal m/z."""
+    nearest = np.abs(fine_mz[:, None] - nominal_mz[None, :]).argmin(axis=1)
+    lines = []
+
+    missing = [nominal_mz[i] for i in range(len(nominal_mz)) if i not in set(nearest)]
+    if missing:
+        lines.append(
+            f"- {len(missing)} m/z of the average file have no fine column in this file: "
+            + ", ".join(f"{mz:.3f}" for mz in missing)
+        )
+
+    groups = _group_fine_mz(fine_mz, gap_da)
+    groups_per_nominal = {}
+    merged = []
+    for idx in groups:
+        covered = sorted(set(nearest[idx]))
+        if len(covered) > 1:
+            merged.append(" + ".join(f"{nominal_mz[i]:.3f}" for i in covered))
+        for i in covered:
+            groups_per_nominal[i] = groups_per_nominal.get(i, 0) + 1
+    diffs = np.diff(fine_mz)
+    same = nearest[1:] == nearest[:-1]
+    widest_gap = pd.Series(diffs[same]).groupby(nearest[1:][same]).max()
+    split = [
+        f"{nominal_mz[i]:.3f} ({n} groups, widest gap {widest_gap.get(i, 0.0):.4f} Da)"
+        for i, n in sorted(groups_per_nominal.items()) if n > 1
+    ]
+    if split:
+        lines.append(f"- {len(split)} m/z split into several groups (mz_gap_da too small): " + ", ".join(split))
+    if merged:
+        lines.append(f"- {len(merged)} groups merge different m/z (mz_gap_da too large): " + ", ".join(merged))
+
+    offsets = pd.Series(fine_mz).groupby(nearest).mean() - nominal_mz[sorted(set(nearest))]
+    too_far = offsets[offsets.abs() > match_tol_da]
+    if len(too_far):
+        lines.append(
+            f"- {len(too_far)} m/z are more than mz_match_tol_da={match_tol_da} from the average file: "
+            + ", ".join(f"{nominal_mz[i]:.3f} (off by {d:+.4f})" for i, d in too_far.items())
+        )
+
+    max_within = diffs[same].max() if same.any() else 0.0
+    min_between = diffs[~same].min() if (~same).any() else np.inf
+    if max_within < min_between:
+        lines.append(
+            f"Suggested: any mz_gap_da greater than {max_within:.4f} and up to {min_between:.4f} "
+            f"(e.g. {(max_within + min_between) / 2:.3f}) groups this file correctly"
+            + (f", with mz_match_tol_da of at least {offsets.abs().max():.4f}." if len(too_far) else ".")
+        )
+    else:
+        lines.append(
+            f"No single mz_gap_da works for this file: peaks of the same m/z are up to "
+            f"{max_within:.4f} Da apart, but peaks of different m/z can be as close as "
+            f"{min_between:.4f} Da. Check these in the spectrum (fix or exclude them):"
+        )
+        wide = widest_gap[widest_gap >= min_between]
+        lines.append(
+            "  - peaks wider than the closest pair of different m/z: "
+            + ", ".join(f"{nominal_mz[i]:.3f} (widest gap {g:.4f} Da)" for i, g in wide.items())
+        )
+        close = [
+            f"{nominal_mz[nearest[k]]:.3f} / {nominal_mz[nearest[k + 1]]:.3f} ({diffs[k]:.4f} Da)"
+            for k in np.where(~same & (diffs <= max_within))[0]
+        ]
+        lines.append("  - different m/z closer than the widest peak: " + ", ".join(close))
+    return "\n".join(lines)
+
+
 def load_region_pixel_matrix(
     path: Path,
     region_label: str,
     nominal_mz: np.ndarray,
     gap_da: float = MZ_GAP_DA,
     match_tol_da: float = MZ_MATCH_TOL_DA,
+    width_da: np.ndarray | None = None,
 ) -> pd.DataFrame:
     """Reads a region file and returns a DataFrame (pixel x N nominal m/z), with columns =
     m/z strings (aligned to `nominal_mz`), plus 'Region' and 'Spot'. The intensity of each
     nominal m/z is the mean of its group's fine columns.
+
+    With `width_da` (the average file's Interval Width per peak), fine columns are grouped by
+    the peak interval that contains them; without it, by gaps (< gap_da) between consecutive
+    columns, then checked against `nominal_mz` within match_tol_da.
     """
     header_idx = _find_header_row(path)
     raw = pd.read_csv(path, sep=";", skiprows=header_idx, decimal=".", index_col=0)
     raw.index.name = "Spot"
 
     fine_mz = raw.columns.astype(float).to_numpy()
-    groups = _group_fine_mz(fine_mz, gap_da)
-
-    if len(groups) != len(nominal_mz):
-        raise ValueError(
-            f"{path.name}: found {len(groups)} fine m/z groups, expected {len(nominal_mz)} "
-            f"(from the average file). Check mz_gap_da."
-        )
+    if width_da is not None:
+        try:
+            groups = _group_fine_mz_by_interval(fine_mz, nominal_mz, width_da)
+        except ValueError as e:
+            raise ValueError(f"{path.name}: {e}") from None
+    else:
+        groups = _group_fine_mz(fine_mz, gap_da)
+        group_means = np.array([fine_mz[idx].mean() for idx in groups])
+        if len(groups) != len(nominal_mz) or np.any(np.abs(group_means - nominal_mz) > match_tol_da):
+            raise ValueError(
+                f"{path.name}: found {len(groups)} fine m/z groups (mz_gap_da={gap_da}), expected "
+                f"{len(nominal_mz)} matching the average file within mz_match_tol_da={match_tol_da}.\n"
+                + diagnose_mz_grouping(fine_mz, nominal_mz, gap_da, match_tol_da)
+            )
 
     values = raw.to_numpy(dtype=float)
     grouped = np.empty((values.shape[0], len(groups)), dtype=float)
     for gi, idx in enumerate(groups):
-        group_mean_mz = fine_mz[idx].mean()
-        if abs(group_mean_mz - nominal_mz[gi]) > match_tol_da:
-            raise ValueError(
-                f"{path.name}: group {gi} has mean m/z {group_mean_mz:.4f}, "
-                f"which does not match the expected nominal value {nominal_mz[gi]:.4f}."
-            )
         grouped[:, gi] = values[:, idx].mean(axis=1)
 
     out = pd.DataFrame(grouped, columns=[f"{mz:.3f}" for mz in nominal_mz], index=raw.index)
@@ -196,10 +337,13 @@ def build_pixel_dataset(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     avg_df = load_average_file(base_dir / average_path)
     nominal_mz = avg_df["mz"].to_numpy()
+    width_da = avg_df["width_da"].to_numpy() if "width_da" in avg_df.columns else None
+    if width_da is None:
+        print(f"  No 'Interval Width' column in '{average_path}': grouping fine m/z by gap (mz_gap_da={gap_da})")
 
     frames = []
     for label, fname in region_files.items():
-        df = load_region_pixel_matrix(base_dir / fname, label, nominal_mz, gap_da, match_tol_da)
+        df = load_region_pixel_matrix(base_dir / fname, label, nominal_mz, gap_da, match_tol_da, width_da)
         frames.append(df)
         print(f"  {label}: {len(df)} pixels read from '{fname}'")
 
@@ -372,7 +516,23 @@ def loadings_table(
 # Plots
 # ----------------------------------------------------------------------------
 
-REGION_PALETTE = ["#1f78b4", "#e31a1c", "#33a02c", "#ff7f00", "#6a3d9a", "#a6cee3"]
+# Fixed order, never cycled: the first 6 are the original colors, so figures with up to 6 regions
+# keep theirs. Slots 7-20 were picked to maximize the OKLab distance from all previous ones (every
+# pair stays >= 15 Delta E under normal vision; no list this long is also safe for color blindness).
+REGION_PALETTE = [
+    "#1f78b4", "#e31a1c", "#33a02c", "#ff7f00", "#6a3d9a", "#a6cee3", "#ff00ff", "#004b00",
+    "#69f000", "#780000", "#0000ff", "#c378b4", "#96690f", "#a500ff", "#c30096", "#ffa5ff",
+    "#d2c33c", "#4ba5ff", "#0f3c69", "#00d296",
+]
+
+
+def region_palette(n_regions: int) -> list[str]:
+    """One distinct color per region, in fixed order. Beyond the curated list, uses evenly spaced
+    hues: no color repeats, but neighboring regions become harder to tell apart."""
+    if n_regions <= len(REGION_PALETTE):
+        return REGION_PALETTE[:n_regions]
+    hues = matplotlib.colormaps["hsv"](np.linspace(0, 1, n_regions, endpoint=False))
+    return [matplotlib.colors.to_hex(c) for c in hues]
 
 
 def plot_scree(pca: PCA, outdir: Path):
@@ -412,7 +572,7 @@ def plot_score(
     for i, region in enumerate(region_labels):
         mask = regions.values == region
         x, y = scores[mask, pcx], scores[mask, pcy]
-        color = REGION_PALETTE[i % len(REGION_PALETTE)]
+        color = region_palette(len(region_labels))[i]
 
         confidence_ellipse(ax, x, y, n_std=1.96, facecolor=color, alpha=0.15, edgecolor=color, linewidth=1.5)
 

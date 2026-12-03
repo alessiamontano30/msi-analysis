@@ -11,8 +11,8 @@ command line.
 Starting from SCiLS-exported CSV files (one file per region/cluster with the intensity of many
 "fine" m/z columns per pixel, plus an "average" file with the real nominal peaks), the pipeline:
 
-1. Groups the fine columns into real nominal peaks and builds a pixel × m/z matrix, with log2 +
-   auto-scaling normalization.
+1. Groups the fine columns into real nominal peaks (by each peak's SCiLS integration interval)
+   and builds a pixel × m/z matrix, with log2 + auto-scaling normalization.
 2. Runs PCA with region-separation statistics (ANOVA, Tukey HSD, MANOVA).
 3. Offers complementary non-linear embeddings (t-SNE, UMAP) with embedding-quality statistics
    (trustworthiness, silhouette) and region-separation tests.
@@ -23,6 +23,11 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
    pseudo-replication caused by spatial autocorrelation between pixels).
 6. Selects the "characterizing" analytes for each region (statistical criterion + effect-size
    criterion) and visualizes them as a dot plot, with supporting ROC/AUC curves.
+7. Compares experimental groups at the sample level (one point per tissue, from the average
+   file), MetaboAnalyst-style: ANOVA/t-test + FDR, volcano plots, PCA + PERMANOVA, PLS-DA with
+   leave-one-out cross-validation and permutation test, clustered heatmaps, Random Forest,
+   K-means. Pixels are not independent replicates: this is the analysis to use when the
+   question is whether conditions differ.
 
 ## Requirements
 
@@ -57,11 +62,32 @@ Without conda, `pip install -e .` alone will pull in the core dependencies from 
    - `region_files`: maps a region label (e.g. `"R1_name"`) → the CSV filename for that region.
    - `average_file`: the average file's name.
    - `mz_gap_da` / `mz_match_tol_da` / `pseudocount`: optional, sensible defaults already set.
+     Fine m/z columns are assigned to peaks using the average file's `Interval Width (+/- Da)`;
+     `mz_gap_da` / `mz_match_tol_da` are only a fallback for exports without that column.
 
 Data files should never be placed inside `script/` and should never be committed to git (see
 `.gitignore`) — they stay local to each user/sample.
 
-## Usage — graphical interface (recommended)
+## Usage — everything with one command
+
+```bash
+msi-stats run-all "path/to/data folder"
+```
+
+The data folder must contain the SCiLS region CSVs and the average file; they are recognized
+automatically (or put an `msi_config.json` in the folder). It runs every per-pixel step and
+then the sample-level analysis, shows each step's output live, keeps going if one step fails
+(skipping only the steps that depend on it), and writes everything into a new
+`results_<date-time>` folder inside the data folder, with a `run_summary.txt`. Experimental
+groups for the sample-level part are taken from the region names (`IR_6` → `IR`) or from an
+optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
+steps.
+
+**Windows users without programming experience:** see `windows/ISTRUZIONI.txt` (in Italian):
+`windows/INSTALLA.bat` installs everything once, `windows/AVVIA_ANALISI.bat` runs the analysis
+with a double click.
+
+## Usage — graphical interface
 
 ```bash
 streamlit run pipeline_app.py
@@ -89,6 +115,7 @@ msi-stats fdr-pseudobulk --config msi_config.json
 msi-stats region-markers --config msi_config.json
 msi-stats characterizing-analytes --config msi_config.json --stepwise
 msi-stats characterizing-analytes-roc --config msi_config.json
+msi-stats sample-level --config msi_config.json
 ```
 
 `characterizing-analytes` and `characterizing-analytes-roc` depend on the outputs of
@@ -115,9 +142,10 @@ full end-to-end run of all 11 CLI commands in their dependency order
 ## Repository structure
 
 ```
-src/msi_stats/                               # the installable package (11 modules + CLI dispatcher)
+src/msi_stats/                             # the installable package (one module per command + CLI dispatcher)
 tests/                                     # automated test suite (synthetic data)
 pipeline_app.py                            # graphical interface (Streamlit)
+windows/                                   # double-click installer/launcher + instructions for Windows
 pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point
 msi_config.example.json                    # configuration template to copy
 environment.yml / requirements.txt         # dependencies (conda / pip, non-package installs)
