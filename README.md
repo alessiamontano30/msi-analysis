@@ -83,9 +83,12 @@ groups for the sample-level part are taken from the region names (`IR_6` → `IR
 optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
 steps.
 
-**Windows users without programming experience:** see `windows/ISTRUZIONI.txt` (in Italian):
-`windows/INSTALLA.bat` installs everything once, `windows/AVVIA_ANALISI.bat` runs the analysis
-with a double click.
+**Users without programming experience** (instructions in Italian):
+- Windows: see `windows/ISTRUZIONI.txt`: `windows/INSTALLA.bat` installs everything once,
+  `windows/AVVIA_ANALISI.bat` runs the analysis with a double click.
+- macOS/Linux: see `mac_linux/ISTRUZIONI.txt`: `mac_linux/INSTALLA.command` installs
+  everything once (including Miniforge, if missing), `mac_linux/AVVIA_ANALISI.command` runs the
+  analysis (double click on macOS, `./AVVIA_ANALISI.command` from a terminal on Linux).
 
 ## Usage — graphical interface
 
@@ -146,6 +149,7 @@ src/msi_stats/                             # the installable package (one module
 tests/                                     # automated test suite (synthetic data)
 pipeline_app.py                            # graphical interface (Streamlit)
 windows/                                   # double-click installer/launcher + instructions for Windows
+mac_linux/                                 # same for macOS/Linux
 pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point
 msi_config.example.json                    # configuration template to copy
 environment.yml / requirements.txt         # dependencies (conda / pip, non-package installs)
