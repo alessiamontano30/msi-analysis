@@ -117,8 +117,8 @@ def _clean_token(text: str) -> str:
 def match_average_columns(region_files: dict[str, str], avg_tokens: list[str]) -> dict[str, str]:
     """Region label -> average-file token. Tried in order: the region label itself, the
     region's file name (without '-Total Ion Count.csv'), then the one token the file name
-    ends with (e.g. config label R1_17759, file 'reg seg 28711 tes tot-Total Ion Count.csv',
-    average column '... - reg seg 28711 tes tot - Total Ion Count' -> token '28711')."""
+    ends with (e.g. config label 'tumor_1', file 'reg seg 1234 tes tot-Total Ion Count.csv',
+    average column '... - reg seg 1234 tes tot - Total Ion Count' -> token '1234')."""
     mapping, unmatched = {}, []
     for region, fname in region_files.items():
         stem = _clean_token(Path(fname).name.removesuffix(".csv").split("-Total Ion Count")[0])

@@ -1,31 +1,24 @@
 """
-t-SNE (non-linear 2D embedding) on the pixels of the same MSI dataset used by
-the `analyze` command — same pixel x m/z matrix, same normalization (log2 + auto-scaling), to
-compare region separation with a non-linear method instead of PCA alone (which assumes linear
-separation between regions).
+t-SNE (non-linear 2D embedding) of the pixels, on the same pixel x m/z matrix and
+normalization (log2 + auto-scaling) as the `analyze` command, to compare the region
+separation with a non-linear method instead of PCA alone.
 
-Scale and feasibility (verified on this machine before writing the script): scikit-learn's
-t-SNE ('barnes_hut' method) scales roughly O(n log n), not O(n^2) like classic hierarchical
-clustering. Timing tests on synthetic 45-dimensional data (same dimensionality as this
-dataset): n=12,000 -> 16s, n=40,000 -> 58s (~550 MB peak RAM). Extrapolating to ~193,000
-pixels: ~5 minutes, ~2.7 GB RAM — feasible in full on this machine (24 GB). Because of this,
-unlike the per-pixel heatmaps, the default here uses ALL pixels, not a subsample.
---max-points-per-region is still available for a faster run (stratified subsampling per
-region, the same approach already used for rendering the PCA score plot in
-the `analyze` command).
+Scale: scikit-learn's t-SNE ('barnes_hut') scales roughly as O(n log n). On a synthetic
+45-dimensional benchmark: 12,000 points in 16 s, 40,000 in 58 s (~550 MB peak RAM), ~5 minutes
+for ~193,000; about an hour for ~1 million pixels. The default uses every pixel;
+--max-points-per-region gives a faster run (stratified subsampling per region, as for the
+PCA score plot).
 
-Interpretive note: unlike PCA, distances in t-SNE space are not directly proportional to
-distances in the original space (t-SNE mainly preserves local neighborhood structure, not
-global distances) — useful to see whether clusters are well separated/compact even in a
-non-linear sense, but should NOT be used for quantitative statements like "region X is Y times
-farther than region Z" (for that, the statistics already done on PCA remain valid: ANOVA/Tukey
-HSD/MANOVA in the `analyze` command).
+Interpretive note: t-SNE preserves local neighborhoods, not global distances, so distances in
+t-SNE space are not proportional to distances in the original space. Use it to see whether
+the regions are compact/separated in a non-linear sense, not for quantitative statements (for
+those, the PCA statistics of the `analyze` command).
 
 Usage:
     msi-stats tsne                                   # all pixels (default)
     msi-stats tsne --max-points-per-region 4000       # faster subsample
     msi-stats tsne --perplexity 50
-    msi-stats tsne --config msi_config.json            # on a different sample
+    msi-stats tsne --config msi_config.json
 
 Requires: pandas, numpy, scikit-learn, matplotlib.
 """
@@ -106,15 +99,15 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument(
         "--max-points-per-region",
         type=int,
         default=None,
         help="Subsample each region to at most N pixels before t-SNE (faster). "
-        "Default: None = use all pixels (feasible, ~5 minutes on this dataset).",
+        "Default: None = use all pixels (~5 minutes for ~200,000 pixels).",
     )
     parser.add_argument("--perplexity", type=float, default=30.0)
     parser.add_argument("--learning-rate", type=str, default="auto")

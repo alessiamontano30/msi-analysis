@@ -1,35 +1,24 @@
 """
-Comparative heatmap between regions for the analytes (m/z) from the variable-grouping method
-(the `analyze` command, 45 real m/z, groups validated against the average file).
+Heatmap comparing the regions on the analytes (m/z) grouped by the `analyze` command.
 
-By default maps ALL 45 m/z (not just the subset of top PCA loadings): a small, curated
-subset (e.g. just the top-15 by PC1/PC2 loading) can distort the region clustering, because
-a few "outlier" rows dominate the distance between columns. With all 45 m/z, the region
-(column) clustering is much more robust and consistent with the rigorous statistical test
-already done on the PCA (Tukey HSD on the scores, see pca_output/tables/tukey_posthoc_per_PC.csv).
+By default it shows ALL the m/z, not only the top PCA loadings: a small, curated subset can
+distort the clustering of the regions, because a few rows then dominate the distances between
+columns. The top PCA loadings (pca_output/tables/pca_loadings_top.csv) are still highlighted
+(red, bold labels) to keep the link with the loading plot.
 
-The 15 analytes already identified as top PCA loadings (pca_output/tables/pca_loadings_top.csv)
-are still highlighted (red, bold label on the m/z axis), to keep the visual link with the
-loading plot without losing the full picture.
+Values shown: the MEDIAN, per region, of the auto-scaled intensity (z-score after log2), the
+same scale as the PCA. The median is used instead of the mean because it is more robust to
+anomalous pixels (noise, tissue edges, saturation): after log2 + auto-scaling several m/z
+stay skewed, and mean and median can even differ in sign. Hierarchical clustering (average
+linkage, Euclidean distance, consistent with the auto-scaling) on rows (analytes) and columns
+(regions).
 
-Values shown: MEDIAN (not mean), per region, of the auto-scaled intensity (z-score after
-log2) — the same scale used for PCA. The median is preferred over the mean because it is more
-robust to anomalous pixels (noise, tissue edges, saturation): verified on the data that
-skewness after log2+auto-scaling stays high for several m/z (up to ~2.4), and that for some
-cells the mean/median diverge enough to flip sign (e.g. m/z 501.046 in R4: mean=-0.23,
-median=+0.01). Hierarchical clustering (average linkage, Euclidean distance, consistent with
-the auto-scaling) on rows (analytes) and columns (regions).
-
-Works with any number of regions: columns are identified by their labels, so the figure does not
-depend on a per-region color list. Saved as both SVG and PNG (300 dpi).
+Works with any number of regions. Saved as SVG and PNG (300 dpi).
 
 Usage:
-    msi-stats heatmap                       # all 45 m/z (default, pancreas sample)
-    msi-stats heatmap --mode top --n-top 15  # only the top PCA loadings (previous view)
-    msi-stats heatmap --config msi_config.json  # on a different sample (see
-                                                # msi_config.example.json)
-
-Requires: pandas, numpy, matplotlib, seaborn.
+    msi-stats heatmap                         # all m/z (default)
+    msi-stats heatmap --mode top --n-top 15   # only the top PCA loadings
+    msi-stats heatmap --config msi_config.json
 """
 
 from __future__ import annotations
@@ -61,14 +50,14 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument(
         "--mode",
         choices=["all", "top"],
         default="all",
-        help="'all' = all 45 m/z (default, recommended for region clustering); "
+        help="'all' = all m/z (default, recommended for region clustering); "
         "'top' = only the top-N analytes from the PCA loadings (focused view, less robust for clustering)",
     )
     parser.add_argument(
@@ -123,7 +112,7 @@ def main():
         title_suffix = f"top {len(mz_col_names)} PCA analytes"
         out_name = "heatmap_top_loadings.svg"
     else:
-        mz_col_names = mz_cols  # all 45 real m/z
+        mz_col_names = mz_cols  # all grouped m/z
         title_suffix = f"all {len(mz_col_names)} m/z"
         out_name = "heatmap_all_mz.svg"
 
@@ -142,7 +131,7 @@ def main():
     sns.set_theme(style="white")
 
     n_rows = len(mz_col_names)
-    annot = n_rows <= 20  # with 45 rows, cells are too small to annotate legibly
+    annot = n_rows <= 20  # with more rows, cells are too small to annotate legibly
     fig_h = 20.0 if args.mode == "all" else 0.42 * n_rows + 3.0
     # as large as the row height allows, so m/z labels never overlap: 9 pt down to 5 pt
     mz_fontsize = min(9.0, max(5.0, 0.7 * 72 * 0.87 * fig_h / n_rows))

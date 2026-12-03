@@ -1,23 +1,25 @@
 """
-Like the `fdr` command, but testing regions on PSEUDO-REPLICATES instead of raw pixels.
+Like the `fdr` command, but on aggregated pseudo-replicates instead of raw pixels.
 
-Why this is needed: pixels within the same region are NOT independent observations — adjacent
-pixels share the same local biology (spatial autocorrelation). Treating ~193,000 pixels as
-193,000 independent replicates (as the `fdr` command does) is textbook pseudo-replication: it
-artificially inflates the test's sample size, collapsing the p-value/q-value to 0 even for
-biologically irrelevant differences (verified: ALL 45 q-values from the `fdr` command are
-exactly 0.0 in double precision).
+Within each region, the pixels are grouped into --n-clusters (default 50) sub-clusters with
+MiniBatchKMeans on their (log2 + auto-scaled) intensities; the pixel coordinates are not used,
+because the SCiLS region exports do not contain them. Each sub-cluster is summarized by its
+median (or mean) for every m/z, and the per-analyte test (Kruskal-Wallis/ANOVA + FDR, effect
+size) compares the regions on these values.
 
-Standard solution in the omics/spatial literature ("pseudobulk" analysis): instead of the
-single pixel, the statistical unit becomes a sub-cluster of similar pixels within the region —
-here, the 50 mini-clusters per region already computed with MiniBatchKMeans in the
-`heatmap-replicates` command (same setting, updated from 40 to 50, already validated by the
-commissioner as "N ROIs inside the general ROI"). For each of the 50 sub-clusters per region,
-a single value is computed (median, as in the heatmaps, for consistency with the already
-validated methodology) for each m/z: the per-analyte test (Kruskal-Wallis/ANOVA + FDR) then
-compares the 4 regions on these ~200 aggregated values (50 per region), not on 193,000 pixels
-— a much more honest sample size, with p/q-values that genuinely vary again instead of all
-saturating to zero.
+What this does and does not do: compared with raw pixels, it avoids p-values that collapse to
+zero because of the sheer number of pixels, so that the q-values spread out and can rank the
+analytes. It does NOT create independent replicates: the sub-clusters come from the same
+tissue section, and the q-values depend on --n-clusters (more sub-clusters, smaller
+p-values). They are a ranking, to be read with the effect size and the AUC.
+
+Statistical caveat: pixels (and sub-clusters of pixels) from the same tissue section are not
+independent biological replicates, and when the regions are segments computed from the same
+spectra, testing which m/z differ between them is circular. The q-values reported by the
+per-pixel commands are therefore a descriptive ranking of how strongly each m/z differs
+between regions (read together with the effect size and the AUC), not inferential evidence.
+For inference between experimental conditions use `sample-level`, which has one observation
+per tissue.
 
 Usage:
     msi-stats fdr-pseudobulk
@@ -26,7 +28,7 @@ Usage:
     msi-stats fdr-pseudobulk --config msi_config.json
 
 Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib. Reuses functions from
-the `analysis` and `fdr` modules without modifying them.
+the `analysis` and `fdr` modules.
 """
 
 from __future__ import annotations
@@ -79,8 +81,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument("--n-clusters", type=int, default=50, help="Pseudo-replicates (sub-clusters) per region")
     parser.add_argument(
@@ -128,7 +130,7 @@ def main():
     n_sig = int(df["significant"].sum())
     print(f"   {n_sig}/{len(df)} analytes significant at q < {args.alpha}")
     print(f"   q-value: min={df['q_value'].min():.3g}  max={df['q_value'].max():.3g}  "
-          f"(with the 'fdr' command, on raw pixels, they were all exactly 0.0)")
+          f"(descriptive ranking: sub-clusters of one section are not independent replicates)")
 
     out_path = outdir / "tables" / "fdr_pseudobulk_per_analyte.csv"
     df.to_csv(out_path, index=False)

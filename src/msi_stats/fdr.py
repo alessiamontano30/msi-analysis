@@ -1,31 +1,28 @@
 """
-Per-analyte statistical test (for each of the 45 m/z) between regions, with multiple-testing
-correction via False Discovery Rate (Benjamini-Hochberg) -> q-value.
+Per-analyte comparison of the regions on raw pixels: a Kruskal-Wallis (default) or ANOVA test
+for each m/z, Benjamini-Hochberg FDR correction across m/z, and the eta^2(-H) effect size.
 
-Why this is needed, in addition to what's already done in the `analyze` command: the PCA
-loadings identify the analytes that weigh most on region separation, but they are not a
-hypothesis test — they don't give a p-value per analyte. Here instead each of the 45 m/z is
-tested EXPLICITLY, separately, to see whether its (scaled) intensity differs between regions
-(a k-group omnibus test). Doing this on 45 variables at once, however, inflates the risk of
-false positives (multiple testing): with a single test at alpha=0.05, one would expect ~2-3
-false positives out of 45 tests even if no analyte were truly different. FDR correction
-(Benjamini-Hochberg, via statsmodels) converts the 45 p-values into q-values, which control
-the expected proportion of false positives among the results declared significant — standard
-in proteomics/metabolomics for "differential abundance" tables.
+The PCA loadings show which analytes weigh most on the region separation but give no
+per-analyte statistic; this command tests each m/z separately. With hundreds of thousands of
+pixels nearly every q-value is ~0, so here the q-values mainly confirm that a difference
+exists: rank the analytes by effect size (see also `fdr-pseudobulk`).
 
-Default test: Kruskal-Wallis (non-parametric, rank-based), not ANOVA. Reason: in the
-methodology already validated for this dataset (see project memory), skewness after
-log2+auto-scaling remains high for several m/z (up to ~2.4) — the median is already preferred
-over the mean for the same reason in the heatmaps. Kruskal-Wallis compares distributions via
-ranks and is more robust to long tails/outlier pixels than an ANOVA on the raw (scaled)
-values. --test anova remains available for those who prefer to stay consistent with the ANOVA
-already used on the PCA scores in the `analyze` command.
+Default test: Kruskal-Wallis (rank-based), because after log2 + auto-scaling the intensity
+distributions of several m/z remain skewed and have long tails; --test anova is available.
+
+Statistical caveat: pixels (and sub-clusters of pixels) from the same tissue section are not
+independent biological replicates, and when the regions are segments computed from the same
+spectra, testing which m/z differ between them is circular. The q-values reported by the
+per-pixel commands are therefore a descriptive ranking of how strongly each m/z differs
+between regions (read together with the effect size and the AUC), not inferential evidence.
+For inference between experimental conditions use `sample-level`, which has one observation
+per tissue.
 
 Usage:
     msi-stats fdr                          # Kruskal-Wallis + FDR (default)
     msi-stats fdr --test anova
     msi-stats fdr --alpha 0.01
-    msi-stats fdr --config msi_config.json  # on a different sample
+    msi-stats fdr --config msi_config.json
 
 Requires: pandas, numpy, scipy, statsmodels, matplotlib.
 """
@@ -149,8 +146,8 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument("--test", choices=["kruskal", "anova"], default="kruskal")
     parser.add_argument("--alpha", type=float, default=0.05, help="Threshold on the q-value to call an analyte significant")

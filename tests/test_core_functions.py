@@ -20,8 +20,6 @@ from msi_stats.analysis import (
     load_region_pixel_matrix,
     build_pixel_dataset,
     preprocess,
-    DEFAULT_REGION_FILES,
-    DEFAULT_AVERAGE_FILE,
 )
 
 
@@ -67,11 +65,26 @@ def test_group_fine_mz_by_interval_rejects_overlapping_peaks():
         _group_fine_mz_by_interval(fine_mz, nominal_mz, width_da)
 
 
-def test_load_run_config_defaults_without_config_path(tmp_path):
-    cfg = load_run_config(None, tmp_path)
-    assert cfg["region_files"] == DEFAULT_REGION_FILES
-    assert cfg["average_file"] == DEFAULT_AVERAGE_FILE
+def test_load_run_config_without_config_path_detects_files(synthetic_dataset, tmp_path):
+    """No --config and no msi_config.json: the SCiLS exports in the folder are recognized."""
+    import shutil
+    data = tmp_path / "data"
+    shutil.copytree(synthetic_dataset["base_dir"], data,
+                    ignore=shutil.ignore_patterns("msi_config.json", "custom_out"))
+    cfg = load_run_config(None, data)
+    # labels come from the file names when detected automatically
+    assert len(cfg["region_files"]) == len(synthetic_dataset["region_labels"])
+    assert all(f.endswith("-Total Ion Count.csv") for f in cfg["region_files"].values())
+    assert cfg["average_file"] == "region_average.csv"
     assert cfg["pseudocount"] == 1.0
+
+
+def test_load_run_config_without_config_path_uses_msi_config_json(synthetic_dataset):
+    base = synthetic_dataset["base_dir"]
+    if not (base / "msi_config.json").exists():
+        pytest.skip("fixture has no msi_config.json")
+    cfg = load_run_config(None, base)
+    assert set(cfg["region_files"]) == set(synthetic_dataset["region_labels"])
 
 
 def test_load_run_config_reads_json_and_fills_optional_defaults(synthetic_dataset):

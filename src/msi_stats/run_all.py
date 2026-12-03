@@ -34,6 +34,8 @@ import sys
 import time
 from pathlib import Path
 
+from .analysis import detect_config
+
 PIXEL_STEPS: list[tuple[str, list[str], list[str]]] = [
     # (command, extra args, required earlier commands)
     ("analyze", [], []),
@@ -49,55 +51,6 @@ PIXEL_STEPS: list[tuple[str, list[str], list[str]]] = [
     ("umap", [], []),
     ("tsne", [], []),
 ]
-
-REGION_SUFFIX = "-Total Ion Count"
-
-
-# ----------------------------------------------------------------------------
-# Finding the data
-# ----------------------------------------------------------------------------
-
-def _header_lines(path: Path, n: int = 40) -> list[str]:
-    lines = []
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for _ in range(n):
-            line = f.readline()
-            if not line:
-                break
-            lines.append(line)
-            if line.startswith("m/z"):
-                break
-    return lines
-
-
-def detect_config(data_dir: Path) -> dict:
-    """Recognizes the average file (header with 'Average intensity') and the region files
-    (every other SCiLS CSV with an 'm/z' header row)."""
-    average, regions = [], {}
-    for path in sorted(data_dir.glob("*.csv")):
-        lines = _header_lines(path)
-        if not lines or not lines[-1].startswith("m/z"):
-            continue
-        if "Average intensity" in lines[-1]:
-            average.append(path.name)
-            continue
-        label = path.stem
-        if label.endswith(REGION_SUFFIX):
-            label = label[: -len(REGION_SUFFIX)]
-        regions[label.strip()] = path.name
-
-    if len(average) != 1:
-        found = ", ".join(average) if average else "none"
-        raise SystemExit(
-            f"The folder must contain exactly one average file (SCiLS export with 'Average "
-            f"intensity' columns). Found: {found}.\n"
-            "If there are several, put an msi_config.json in the folder saying which one to use."
-        )
-    if len(regions) < 2:
-        raise SystemExit(f"At least 2 region files are needed, found {len(regions)} in {data_dir}.")
-    return {"region_files": regions, "average_file": average[0],
-            "mz_gap_da": 0.05, "mz_match_tol_da": 0.01, "pseudocount": 1.0}
-
 
 def ask_for_folder() -> Path | None:
     try:
@@ -252,6 +205,15 @@ def main():
     else:
         log("\nAll steps completed.")
     log(f"Results: {results}")
+    log(
+        "\nHow to read the statistics:\n"
+        "  1_pixel   p/q-values computed on pixels or on pixel sub-clusters of the same sections are a\n"
+        "            descriptive RANKING of the m/z (read them with the effect size and the AUC), not\n"
+        "            evidence that the regions differ: pixels are not independent replicates, and if the\n"
+        "            regions are segments computed from the same spectra the comparison is circular.\n"
+        "  2_samples one observation per tissue: this is the analysis to use to test whether the\n"
+        "            experimental groups differ."
+    )
 
     if not args.no_open:
         open_folder(results)

@@ -1,49 +1,37 @@
 """
-UMAP (non-linear 2D embedding) on the pixels of the same MSI dataset used by
-the `analyze` command — same pixel x m/z matrix, same normalization (log2 + auto-scaling),
-with associated statistics to quantify the embedding's quality and the separation between
-regions within it.
+UMAP (non-linear 2D embedding) of the pixels, on the same pixel x m/z matrix and
+normalization (log2 + auto-scaling) as the `analyze` command, with statistics on the quality
+of the embedding and on the separation of the regions within it.
 
-Why in addition to the `tsne` command: UMAP and t-SNE are both non-linear methods, but UMAP
-better preserves global structure (relative distances between clusters, not just local
-neighborhoods) and is much more scalable. Verified empirically on this machine before writing
-the script, on synthetic 45-dimensional data (same dimensionality as this dataset): n=100,000
--> 41s, n=193,000 (the whole dataset) -> 77s, ~2.7 GB peak RAM. Because of this, unlike t-SNE
-(~5 minutes, already close to its limit), the default here ALWAYS uses all pixels, with no
-need to subsample for the fit itself to be feasible.
+Why in addition to the `tsne` command: UMAP better preserves global structure (relative
+distances between clusters, not only local neighborhoods) and scales better. On a synthetic
+45-dimensional benchmark it took ~41 s for 100,000 points and ~77 s for 193,000 (~2.7 GB peak
+RAM), so the default uses every pixel.
 
-Interpretive note (same caveat already documented for t-SNE): distances in UMAP space are not
-directly proportional to distances in the original space — useful to visually inspect cluster
-compactness/separation, but for quantitative statements like "region X is Y times farther than
-region Z" the statistics already done on PCA remain valid (ANOVA/Tukey HSD/MANOVA in
-the `analyze` command).
+Interpretive note (as for t-SNE): distances in UMAP space are not proportional to distances in
+the original space. Use it to inspect cluster compactness/separation visually; for
+quantitative statements use the PCA statistics of the `analyze` command.
 
-Associated statistics computed here (unlike the `tsne` command, which is visualization only):
-1. Trustworthiness (sklearn.manifold.trustworthiness): how faithful the 2D embedding is to the
-   local neighborhood in the original 45-dimensional space (1.0 = no false neighbors
-   introduced by the projection). This is a diagnostic about the PROJECTION, not about the
-   regions. Requires an O(n^2) distance matrix — computed on a subsample
-   (--stats-sample-size, default 5000 pixels), not the whole dataset.
-2. Silhouette score (sklearn.metrics.silhouette_score/silhouette_samples): how compact and
-   separated the regions look IN UMAP 2D SPACE — also on a subsample, for the same O(n^2)
-   reason. A global mean value and a per-region one are reported.
-3. Region-separation test on the UMAP1/UMAP2 coordinates, with FDR and effect size: same
-   Kruskal-Wallis/ANOVA + Benjamini-Hochberg + eta^2-H framework already validated in
-   the `fdr` command (function `per_analyte_test`, reused unmodified, treating umap1/umap2 as
-   if they were two "analytes"), but applied to PSEUDO-REPLICATES (per-region MiniBatchKMeans
-   sub-clusters via `build_pseudobulk`, reused unmodified from the `fdr-pseudobulk` command)
-   instead of raw pixels. Reason: on raw pixels, the p/q-value saturates to 0 due to
-   pseudo-replication (the same phenomenon already documented and solved for the per-analyte
-   test on m/z) — here the already-honest version is applied from the start.
+Statistics computed here:
+1. Trustworthiness (sklearn.manifold.trustworthiness): how faithful the 2D embedding is to
+   the local neighborhoods in the original m/z space (1.0 = no false neighbors introduced by
+   the projection). A diagnostic of the PROJECTION, not of the regions. It needs an O(n^2)
+   distance matrix, so it is computed on a subsample (--stats-sample-size, default 5000).
+2. Silhouette score: how compact and separated the regions look IN THE UMAP SPACE, also on a
+   subsample; global and per-region values.
+3. Region-separation test on the UMAP1/UMAP2 coordinates (Kruskal-Wallis/ANOVA + FDR +
+   eta^2-H, the functions of the `fdr` command) on the pseudo-replicates of the
+   `fdr-pseudobulk` command instead of raw pixels. As there, these values are descriptive:
+   the pseudo-replicates are not independent biological replicates.
 
 Usage:
     msi-stats umap                                   # all pixels (default)
     msi-stats umap --n-neighbors 30 --min-dist 0.3
     msi-stats umap --max-points-per-region 4000       # faster subsample
-    msi-stats umap --config msi_config.json           # on a different sample
+    msi-stats umap --config msi_config.json
 
 Requires: pandas, numpy, scikit-learn, scipy, statsmodels, matplotlib, umap-learn. Reuses
-functions from the `analysis`, `tsne`, `fdr` and `fdr_pseudobulk` modules without modifying them.
+functions from the `analysis`, `tsne`, `fdr` and `fdr_pseudobulk` modules.
 """
 
 from __future__ import annotations
@@ -134,8 +122,8 @@ def region_separation_test(
     stat: str, test: str, alpha: float, seed: int,
 ) -> pd.DataFrame:
     """Kruskal-Wallis/ANOVA + FDR + effect size test on umap1/umap2, on pseudo-replicates
-    (per-region MiniBatchKMeans sub-clusters) instead of raw pixels — same
-    anti-pseudo-replication reasoning already validated in the `fdr-pseudobulk` command."""
+    (per-region MiniBatchKMeans sub-clusters) instead of raw pixels, as in the `fdr-pseudobulk`
+    command; descriptive, since the sub-clusters are not independent replicates."""
     # per_analyte_test/build_pseudobulk come from the `fdr`/`fdr-pseudobulk` modules and were designed
     # for m/z columns: the result's "mz" column gets converted to float, so the columns here
     # must have numeric names ("1"/"2") instead of "umap1"/"umap2"; remapped at the end.
@@ -158,15 +146,15 @@ def main():
         "--config",
         type=str,
         default=None,
-        help="Configuration JSON (see msi_config.example.json) to reuse the script on a "
-        "sample different from this pancreas one. Without --config, uses this sample's defaults.",
+        help="Configuration JSON (see msi_config.example.json). Without --config: msi_config.json in --basedir "
+        "if present, otherwise the SCiLS exports in --basedir are recognized automatically.",
     )
     parser.add_argument(
         "--max-points-per-region",
         type=int,
         default=None,
         help="Subsample each region to at most N pixels before UMAP. "
-        "Default: None = use all pixels (feasible, ~1-2 minutes on this dataset).",
+        "Default: None = use all pixels (a few minutes for a few hundred thousand pixels).",
     )
     parser.add_argument("--n-neighbors", type=int, default=15)
     parser.add_argument("--min-dist", type=float, default=0.1)
@@ -217,8 +205,7 @@ def main():
     t0 = time.time()
     with warnings.catch_warnings():
         # random_state fixed for reproducibility -> umap-learn forces n_jobs=1 and reports it
-        # with a UserWarning; this is the intended behavior, not a problem (see the project
-        # notes on harmless warnings already documented for PCA/KMeans on this machine).
+        # with a UserWarning; this is the intended behavior, not a problem.
         warnings.filterwarnings("ignore", category=UserWarning, module="umap")
         reducer = umap.UMAP(
             n_components=2,
