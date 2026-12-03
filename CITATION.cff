@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use msi-stats, please cite it as below."
+title: "msi-stats: A Python pipeline for statistically comparing spatial regions in mass spectrometry imaging data"
+type: software
+authors:
+  - family-names: Montano
+    given-names: Alessia
+    orcid: "https://orcid.org/0009-0004-7726-3930"
+    affiliation: "Università degli studi di Torino, Italy"
+  - family-names: Doronzo
+    given-names: Gabriella
+    orcid: "https://orcid.org/0000-0002-3693-8178"
+    affiliation: "Università degli studi di Torino, Italy"
+  - family-names: Merlini
+    given-names: Alessandra
+    orcid: "https://orcid.org/0000-0002-5280-1411"
+    affiliation: "Università degli studi di Torino, Italy"
+doi: 10.5281/zenodo.24786502
+repository-code: "https://github.com/alessiamontano30/msi-analysis"
+license: MIT
+version: 0.2.0
+date-released: 2026-12-03
+keywords:
+  - mass spectrometry imaging
+  - MALDI
+  - spatial omics
+  - statistics
