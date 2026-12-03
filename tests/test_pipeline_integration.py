@@ -1,7 +1,7 @@
 """
 End-to-end integration test: runs all 11 msi-stats CLI subcommands, in their documented
 dependency order, as real subprocesses against the synthetic dataset (see conftest.py) —
-exactly how a user (or pipeline_app.py) would invoke them via `python -m msi_stats.cli
+exactly how a user (or `run-all`) would invoke them via `python -m msi_stats.cli
 <command>`. Fast (small synthetic data), but exercises every command's CLI, its imports from
 the other modules, and its actual file I/O.
 

@@ -25,7 +25,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["streamlit>=1.30"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]

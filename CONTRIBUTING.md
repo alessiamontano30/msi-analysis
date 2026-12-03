@@ -17,7 +17,7 @@ to report bugs or request features. When reporting a bug, include:
 1. Fork the repository and create a branch for your change.
 2. Install the package in editable mode with the development extras:
    ```bash
-   pip install -e ".[dev,gui]"
+   pip install -e ".[dev]"
    ```
 3. Run the test suite before opening a pull request:
    ```bash
