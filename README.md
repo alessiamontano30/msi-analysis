@@ -92,7 +92,9 @@ suite, add the optional development extra:
 pip install -e ".[dev]"   # + pytest
 ```
 
-Without conda, `pip install -e .` alone will pull in the core dependencies from PyPI.
+Without conda, `pip install -e .` alone will pull in the core dependencies from PyPI. Note that
+`fastcluster` may then have to be compiled (requiring a C++ compiler, which often fails on
+Windows); conda installs a precompiled version.
 
 ## Alternative: run single steps with the `msi-stats` package
 
@@ -173,7 +175,7 @@ windows/                                   # double-click installer/launcher + i
 mac_linux/                                 # same for macOS/Linux
 pyproject.toml                             # package metadata, dependencies, `msi-stats` entry point
 msi_config.example.json                    # configuration template to copy
-environment.yml / requirements.txt         # dependencies (conda / pip, non-package installs)
+environment.yml                            # conda environment (used by the installers)
 ```
 
 ## License
