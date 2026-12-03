@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "msi-stats"
-version = "0.1.0"
+version = "0.2.0"
 description = "Statistical analysis pipeline for mass spectrometry imaging (MALDI-MSI) data: PCA, t-SNE, UMAP, per-analyte FDR testing, characterizing-analyte selection, and ROC/AUC."
 readme = "README.md"
 license = "MIT"
