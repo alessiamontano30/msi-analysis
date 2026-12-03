@@ -1,26 +1,26 @@
 #!/bin/bash
-# Avvia tutta l'analisi MSI (per pixel + per campione).
-# Uso: doppio clic (si apre una finestra per scegliere la cartella dei dati),
-#      oppure da terminale:  ./AVVIA_ANALISI.command "/percorso/cartella dati"
+# Runs the whole MSI analysis (per pixel + per sample).
+# Usage: double click (a window opens to choose the data folder),
+#        or from a terminal:  ./RUN_ANALYSIS.command "/path/to/data folder"
 cd "$(dirname "$0")/.." || exit 1
 source "mac_linux/_common.sh"
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 
 if ! find_conda; then
-    echo "[ERRORE] Non trovo Miniforge/conda: esegui prima INSTALLA.command"
+    echo "[ERROR] Miniforge/conda was not found: run INSTALL.command first"
     pause_and_exit 1
 fi
 # shellcheck disable=SC1091
 source "$CONDA_ROOT/etc/profile.d/conda.sh"
 if ! conda activate "$ENV_NAME" 2>/dev/null; then
-    echo "[ERRORE] L'ambiente ${ENV_NAME} non esiste: esegui prima INSTALLA.command"
+    echo "[ERROR] The ${ENV_NAME} environment does not exist: run INSTALL.command first"
     pause_and_exit 1
 fi
 
 echo "=========================================================="
-echo "  Analisi MSI: per pixel + per campione"
-echo "  Non chiudere questa finestra finche' non compare"
-echo "  \"Premi Invio per chiudere\""
+echo "  MSI analysis: per pixel + per sample"
+echo "  Do not close this window until"
+echo "  \"Press Enter to close\" appears"
 echo "=========================================================="
 echo
 python -m msi_stats.cli run-all "$@"
@@ -28,7 +28,7 @@ status=$?
 
 echo
 echo "=========================================================="
-echo "  Fine. Il riepilogo e' nel file run_summary.txt"
-echo "  dentro la cartella dei risultati (si apre da sola)."
+echo "  Done. The summary is in run_summary.txt"
+echo "  inside the results folder (it opens automatically)."
 echo "=========================================================="
 pause_and_exit $status
