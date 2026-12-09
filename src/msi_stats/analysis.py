@@ -616,7 +616,7 @@ def plot_score(
         else:
             x_plot, y_plot = x, y
 
-        ax.scatter(x_plot, y_plot, s=4, alpha=0.35, color=color, label=f"{region} (n={mask.sum()})", linewidths=0)
+        ax.scatter(x_plot, y_plot, s=4, alpha=0.35, color=color, label=f"{region} (n={mask.sum()})", linewidths=0, rasterized=True)
 
     ax.set_xlabel(f"PC{pcx+1} ({pca.explained_variance_ratio_[pcx]*100:.1f}%)")
     ax.set_ylabel(f"PC{pcy+1} ({pca.explained_variance_ratio_[pcy]*100:.1f}%)")
