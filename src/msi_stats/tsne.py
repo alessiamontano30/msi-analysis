@@ -75,7 +75,7 @@ def plot_tsne(
         x, y = embedding[mask, 0], embedding[mask, 1]
         color = region_palette(len(region_labels))[i]
         confidence_ellipse(ax, x, y, n_std=1.96, facecolor=color, alpha=0.15, edgecolor=color, linewidth=1.5)
-        ax.scatter(x, y, s=4, alpha=0.35, color=color, label=f"{region} (n={mask.sum()})", linewidths=0)
+        ax.scatter(x, y, s=4, alpha=0.35, color=color, label=f"{region} (n={mask.sum()})", linewidths=0, rasterized=True)
 
     ax.set_xlabel("t-SNE 1")
     ax.set_ylabel("t-SNE 2")

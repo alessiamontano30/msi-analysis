@@ -6,6 +6,11 @@ All notable changes to `msi-stats` are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The per-pixel scatter plots (PCA score plot, UMAP, t-SNE) are rasterized inside the SVG,
+  so files with up to a million points stay small and open quickly; axes, text and legend
+  remain vector graphics.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
