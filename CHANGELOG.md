@@ -6,6 +6,11 @@ All notable changes to `msi-stats` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `CONTRIBUTING.md` now covers the conda development setup, what to include in a bug
+  report (`run_summary.txt`, configuration, versions), changelog entries for pull requests
+  and the package's statistical conventions; the README links to it.
+
 ### Changed
 - The per-pixel scatter plots (PCA score plot, UMAP, t-SNE) are rasterized inside the SVG,
   so files with up to a million points stay small and open quickly; axes, text and legend

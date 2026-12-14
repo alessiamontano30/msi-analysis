@@ -194,6 +194,10 @@ msi_config.example.json                    # configuration template to copy
 environment.yml                            # conda environment (used by the installers)
 ```
 
+## Contributing
+
+Bug reports, questions and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Citing
 
 If you use `msi-stats`, please cite it with its Zenodo DOI,
