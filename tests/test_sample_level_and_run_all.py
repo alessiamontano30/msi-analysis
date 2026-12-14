@@ -154,6 +154,9 @@ def test_run_all_pixel_part_from_any_folder(synthetic_dataset, tmp_path):
     assert (results / "1_pixel" / "figures" / "heatmap_all_mz.svg").exists()
     assert (results / "1_pixel" / "tables" / "characterizing_analytes_stepwise.csv").exists()
     assert (results / "msi_config_used.json").exists()
+    # part 3 runs even when no m/z is a lipid (the synthetic peaks are at m/z 100-350)
+    assert (results / "3_lipids" / "tables" / "lipid_annotation.csv").exists()
+    assert (results / "3_lipids" / "tables" / "characterizing_analytes_stepwise_lipids.csv").exists()
 
 
 def test_run_all_skips_only_dependent_steps(synthetic_dataset, tmp_path):

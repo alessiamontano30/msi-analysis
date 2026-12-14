@@ -6,6 +6,22 @@ All notable changes to `msi-stats` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `msi-stats lipids`: putative lipid annotation by exact mass (MS1, LIPID MAPS sum-composition
+  names such as `PC 34:1`, `SM 34:1;O2`) against a library generated from chemical formulas
+  (34 classes: PC, PE, PS, PI, PG, PA and their lyso and ether forms; SM, Cer, HexCer,
+  Hex2Cer and SHexCer, both ;O2 and hydroxylated ;O3; MG, DG, DG O-, TG, MGDG, CE, CAR, FA),
+  with the adducts each class forms in MALDI in positive or negative mode, realistic limits on chain unsaturation, a default tolerance of
+  20 ppm (suited to MALDI-TOF), candidates ranked by common ion, support from other ions of
+  the same species and ppm error, every candidate listed grouped by class with its ppm error,
+  and flags (several candidates or classes, uncommon ion, possible 13C isotope, several
+  ions). Lipid class profiles (class share, intensity-weighted chain length and double bonds,
+  share of species by number of double bonds) per region, descriptive, and per experimental
+  group with one observation per tissue (ANOVA/t-test + FDR, eta²). Warnings when few m/z are
+  annotated (tolerance much narrower than the peaks, or a mass defect unlike lipids).
+  `run-all` runs it as part 3 (`3_lipids/`) and adds the lipid names to the characterizing
+  analyte tables; `"polarity"` and `"ppm"` can be set in the config.
+
 ## [0.2.1] - 2026-12-17
 
 ### Added

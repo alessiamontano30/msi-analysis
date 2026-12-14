@@ -4,7 +4,10 @@ don't want to deal with the individual steps:
 
   1. per-pixel analysis: every msi-stats step, on all pixels (results in 1_pixel/);
   2. per-sample analysis (MetaboAnalyst-style, one row per tissue, `sample-level`), on the
-     average file (results in 2_samples/).
+     average file (results in 2_samples/);
+  3. putative lipid annotation and lipid class profiles (`lipids`, results in 3_lipids/),
+     with the lipid names also added to the characterizing-analyte tables of parts 1 and 2.
+     The ion mode is read from "polarity" in msi_config.json (positive if absent).
 
 The data folder must contain the region CSVs exported from SCiLS (one per region/tissue) and
 the average file. If it also contains an msi_config.json, that is used; otherwise the files
@@ -21,6 +24,7 @@ Usage:
     msi-stats run-all "C:\\data\\my sample"
     msi-stats run-all DATA_DIR --skip-pixel   # only the per-sample analysis
     msi-stats run-all DATA_DIR --skip-tsne --skip-umap
+    msi-stats run-all DATA_DIR --skip-lipids
 """
 
 from __future__ import annotations
@@ -130,6 +134,7 @@ def main():
     parser.add_argument("--skip-samples", action="store_true", help="Skip the per-sample analysis")
     parser.add_argument("--skip-tsne", action="store_true", help="Skip t-SNE (the slowest step with many pixels)")
     parser.add_argument("--skip-umap", action="store_true", help="Skip UMAP")
+    parser.add_argument("--skip-lipids", action="store_true", help="Skip the lipid annotation and profiles")
     parser.add_argument("--no-open", action="store_true", help="Don't open the results folder at the end")
     args = parser.parse_args()
 
@@ -181,6 +186,14 @@ def main():
         plan.append(("2 per sample", "sample-level",
                      ["--basedir", str(data_dir), "--config", str(config_path), "--outdir", str(sample_out)], []))
 
+    if not args.skip_lipids:
+        lipid_args = ["--basedir", str(data_dir), "--config", str(config_path), "--outdir", str(results / "3_lipids")]
+        if not args.skip_pixel:
+            lipid_args += ["--annotate-table", str(results / "1_pixel" / "tables" / "characterizing_analytes_stepwise.csv")]
+        if not args.skip_samples:
+            lipid_args += ["--annotate-table", str(results / "2_samples" / "tables" / "characterizing_analytes_stepwise.csv")]
+        plan.append(("3 lipids", "lipids", lipid_args, []))
+
     status: dict[str, str] = {}
     timings: dict[str, float] = {}
     t_start = time.time()
@@ -212,7 +225,9 @@ def main():
         "            evidence that the regions differ: pixels are not independent replicates, and if the\n"
         "            regions are segments computed from the same spectra the comparison is circular.\n"
         "  2_samples one observation per tissue: this is the analysis to use to test whether the\n"
-        "            experimental groups differ."
+        "            experimental groups differ.\n"
+        "  3_lipids  lipid names are putative (exact mass only, sum composition): check the flags;\n"
+        "            per-region profiles are descriptive, per-group tests are one observation per tissue."
     )
 
     if not args.no_open:

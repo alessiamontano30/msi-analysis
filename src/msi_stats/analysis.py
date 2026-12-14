@@ -138,6 +138,9 @@ def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
         "pseudocount": cfg.get("pseudocount", PSEUDOCOUNT),
         # Optional region -> experimental group mapping, only used by `sample-level`.
         "groups": cfg.get("groups"),
+        # Optional, only used by `lipids`: ion mode and mass tolerance of the annotation.
+        "polarity": cfg.get("polarity"),
+        "ppm": cfg.get("ppm"),
     }
 
 

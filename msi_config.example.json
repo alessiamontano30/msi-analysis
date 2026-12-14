@@ -1,5 +1,5 @@
 {
-  "_comment": "Optional configuration. Without it, the SCiLS exports in the data folder are recognized automatically. Use it to choose the region labels, to say which average file to use, or to set experimental groups: copy this file into the data folder as msi_config.json (it is then picked up automatically) or pass it with --config. region_files: region label -> region CSV file name; average_file: the SCiLS average file. mz_gap_da/mz_match_tol_da/pseudocount are optional (defaults shown); fine m/z columns are grouped into peaks using the average file's 'Interval Width (+/- Da)' column, and mz_gap_da/mz_match_tol_da are only used when the export lacks it. 'groups' is optional and only used by sample-level (and the sample part of run-all): it assigns each region/tissue to an experimental group; if omitted, the group is the region name up to its last underscore (IR_6 -> IR).",
+  "_comment": "Optional configuration. Without it, the SCiLS exports in the data folder are recognized automatically. Use it to choose the region labels, to say which average file to use, or to set experimental groups: copy this file into the data folder as msi_config.json (it is then picked up automatically) or pass it with --config. region_files: region label -> region CSV file name; average_file: the SCiLS average file. mz_gap_da/mz_match_tol_da/pseudocount are optional (defaults shown); fine m/z columns are grouped into peaks using the average file's 'Interval Width (+/- Da)' column, and mz_gap_da/mz_match_tol_da are only used when the export lacks it. 'polarity' (positive/negative) and 'ppm' are optional and only used by lipids (lipid annotation; defaults positive and 20 ppm). 'groups' is optional and only used by sample-level (and the sample part of run-all): it assigns each region/tissue to an experimental group; if omitted, the group is the region name up to its last underscore (IR_6 -> IR).",
   "region_files": {
     "R1_name": "region_1_file_name-Total Ion Count.csv",
     "R2_name": "region_2_file_name-Total Ion Count.csv",
@@ -11,6 +11,8 @@
     "R2_name": "control",
     "R3_name": "treated"
   },
+  "polarity": "positive",
+  "ppm": 20,
   "mz_gap_da": 0.05,
   "mz_match_tol_da": 0.01,
   "pseudocount": 1.0
