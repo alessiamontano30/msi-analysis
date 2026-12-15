@@ -28,6 +28,7 @@ from . import (
     characterizing_analytes_roc,
     sample_level,
     lipids,
+    spatial,
     run_all,
 )
 
@@ -45,6 +46,7 @@ COMMANDS = {
     "characterizing-analytes-roc": characterizing_analytes_roc.main,
     "sample-level": sample_level.main,
     "lipids": lipids.main,
+    "spatial": spatial.main,
     "run-all": run_all.main,
 }
 

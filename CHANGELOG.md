@@ -21,6 +21,15 @@ All notable changes to `msi-stats` are documented here. The format follows
   annotated (tolerance much narrower than the peaks, or a mass defect unlike lipids).
   `run-all` runs it as part 3 (`3_lipids/`) and adds the lipid names to the characterizing
   analyte tables; `"polarity"` and `"ppm"` can be set in the config.
+- `msi-stats spatial`: spatial analysis of the pixels of each tissue section, read from imzML
+  files (uncompressed, continuous or processed, read without extra dependencies; e.g. exported
+  from SCiLS, one per section) or from the MetaboAnalyst spatial format. Moran's I of every m/z
+  per section (8 nearest pixels, same values as MetaboAnalyst), its comparison between groups
+  with one value per tissue, ion maps with a color scale common to all sections, k-means
+  segmentation of all sections together (cluster maps, characterizing m/z, cluster share per
+  section and between groups), lipid class maps, export to MetaboAnalyst. Sections exported
+  with another feature list than the average file are left out with a warning. `run-all` runs
+  it as part 4 (`4_spatial/`) when the data folder contains imzML files.
 
 ## [0.2.1] - 2026-12-17
 

@@ -34,6 +34,10 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
    `PC 34:1`) and profiles the lipid classes: share of each class, chain length and
    unsaturation, per region (descriptive) and per experimental group with one observation per
    tissue (inferential).
+9. From imzML files with the pixel positions (one per tissue section, exported from SCiLS),
+   analyses the spatial organization: ion maps on a common color scale, spatial
+   autocorrelation of each m/z (Moran's I), unsupervised segmentation of all sections
+   together, lipid class maps, and export to the MetaboAnalyst spatial format.
 
 ### How to read the statistics
 
@@ -48,9 +52,15 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
   also PE 37:1; its chains could be 16:0/18:1 or 18:0/16:1) nor rule out a non-lipid with the
   same mass. Each annotation carries flags (several candidates, uncommon ion, possible 13C
   isotope); confirm key lipids with MS/MS or a standard.
-- **Per sample (step 7, and the per-group lipid profile of step 8) is inferential.** Each tissue is one observation, so this is the
-  analysis to use to test whether experimental conditions differ. It needs at least 2
-  (better 3 or more) tissues per group.
+- **Spatial (step 9) is descriptive within a section.** Moran's I measures how much an m/z
+  forms coherent areas rather than scattered pixels; with thousands of pixels almost every m/z
+  is "significant", so read the value of I, not its p-value. A spatial pattern can also come
+  from the matrix or the acquisition: check the maps. A segmentation cluster found in one or
+  few sections often reflects a batch or export difference, not biology.
+- **Per sample (step 7, the per-group lipid profile of step 8 and the group comparisons of
+  step 9) is inferential.** Each tissue is one observation, so this is the analysis to use to
+  test whether experimental conditions differ. It needs at least 2 (better 3 or more) tissues
+  per group.
 
 ## Requirements
 
@@ -94,7 +104,10 @@ optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip th
 steps. A third part annotates the lipids (`3_lipids/`): set the ion mode with `"polarity":
 "positive"` or `"negative"` in `msi_config.json` (positive is assumed otherwise) and, if
 needed, the mass tolerance with `"ppm"` (default 20, suited to MALDI-TOF; lower it on
-high-resolution instruments); `--skip-lipids` skips it.
+high-resolution instruments); `--skip-lipids` skips it. If the data folder, or a sub-folder,
+also contains imzML files (one per tissue section, exported from SCiLS with the same feature
+list as the average file), a fourth part analyses them spatially (`4_spatial/`);
+`--skip-spatial` skips it.
 
 How long it takes, measured on a 24 GB laptop: about 20 minutes for 9 tissues (~300,000
 pixels) without t-SNE/UMAP; for ~1 million pixels (30 tissues) every step completes, the
@@ -168,6 +181,7 @@ msi-stats characterizing-analytes --config msi_config.json --stepwise
 msi-stats characterizing-analytes-roc --config msi_config.json
 msi-stats sample-level --config msi_config.json
 msi-stats lipids --config msi_config.json --polarity positive --ppm 20
+msi-stats spatial --config msi_config.json --lipid-classes
 ```
 
 `lipids` reads only the average file. It writes the annotation (`lipid_annotation.csv`, one
@@ -178,6 +192,18 @@ per-group tests (`lipid_class_group_tests.csv`). `--annotate-table` adds the lip
 any table with an `mz` column, e.g. `characterizing_analytes_stepwise.csv`. If few m/z are
 annotated it says why it may be (peaks much wider than the tolerance, or a mass defect unlike
 that of lipids).
+
+`spatial` reads the imzML files of the data folder (section name = file name up to the first
+`-`, e.g. `IR_6-Total Ion Count.imzML`, matched to the region names and groups of the config;
+or list them in the config as `"imzml_files"`), or a MetaboAnalyst spatial table
+(`--ma-intensity`, `--ma-meta`). A section whose imzML has another m/z axis than the average
+file is left out, with a warning (`--include-binned` keeps it, summing the intensities inside
+each peak interval). It writes Moran's I per m/z and section (`spatial_morans_i_*.csv`; the
+values match MetaboAnalyst's on its brain example), its comparison between groups with one
+value per tissue, ion maps (`--mz`, or `--mz-table` with an `mz` column, otherwise the most
+spatially structured m/z), the k-means segmentation (`--k`, default 5) with the cluster share
+per section and between groups, lipid class maps (`--lipid-classes`) and, with
+`--export-metaboanalyst`, the `<section>_intensity.csv` / `_meta.csv` files for MetaboAnalyst.
 
 `characterizing-analytes` and `characterizing-analytes-roc` depend on the outputs of
 `fdr-pseudobulk` and `region-markers` (read from CSV, not recomputed) — rerun them afterwards

@@ -8,6 +8,9 @@ don't want to deal with the individual steps:
   3. putative lipid annotation and lipid class profiles (`lipids`, results in 3_lipids/),
      with the lipid names also added to the characterizing-analyte tables of parts 1 and 2.
      The ion mode is read from "polarity" in msi_config.json (positive if absent).
+  4. spatial analysis (`spatial`, results in 4_spatial/), only if the data folder (or a
+     sub-folder) contains imzML files exported from SCiLS, one per tissue section: Moran's I,
+     ion maps of the characterizing analytes of part 2, segmentation, lipid class maps.
 
 The data folder must contain the region CSVs exported from SCiLS (one per region/tissue) and
 the average file. If it also contains an msi_config.json, that is used; otherwise the files
@@ -24,7 +27,7 @@ Usage:
     msi-stats run-all "C:\\data\\my sample"
     msi-stats run-all DATA_DIR --skip-pixel   # only the per-sample analysis
     msi-stats run-all DATA_DIR --skip-tsne --skip-umap
-    msi-stats run-all DATA_DIR --skip-lipids
+    msi-stats run-all DATA_DIR --skip-lipids --skip-spatial
 """
 
 from __future__ import annotations
@@ -135,6 +138,7 @@ def main():
     parser.add_argument("--skip-tsne", action="store_true", help="Skip t-SNE (the slowest step with many pixels)")
     parser.add_argument("--skip-umap", action="store_true", help="Skip UMAP")
     parser.add_argument("--skip-lipids", action="store_true", help="Skip the lipid annotation and profiles")
+    parser.add_argument("--skip-spatial", action="store_true", help="Skip the spatial analysis of the imzML files")
     parser.add_argument("--no-open", action="store_true", help="Don't open the results folder at the end")
     args = parser.parse_args()
 
@@ -194,6 +198,16 @@ def main():
             lipid_args += ["--annotate-table", str(results / "2_samples" / "tables" / "characterizing_analytes_stepwise.csv")]
         plan.append(("3 lipids", "lipids", lipid_args, []))
 
+    if not args.skip_spatial:
+        imzml = [p for p in data_dir.rglob("*") if p.suffix.lower() == ".imzml"]
+        if imzml:
+            log(f"imzML files:    {len(imzml)} (spatial analysis in 4_spatial)")
+            spatial_args = ["--basedir", str(data_dir), "--config", str(config_path),
+                            "--outdir", str(results / "4_spatial"), "--lipid-classes"]
+            if not args.skip_samples:
+                spatial_args += ["--mz-table", str(results / "2_samples" / "tables" / "characterizing_analytes_stepwise.csv")]
+            plan.append(("4 spatial", "spatial", spatial_args, []))
+
     status: dict[str, str] = {}
     timings: dict[str, float] = {}
     t_start = time.time()
@@ -227,7 +241,9 @@ def main():
         "  2_samples one observation per tissue: this is the analysis to use to test whether the\n"
         "            experimental groups differ.\n"
         "  3_lipids  lipid names are putative (exact mass only, sum composition): check the flags;\n"
-        "            per-region profiles are descriptive, per-group tests are one observation per tissue."
+        "            per-region profiles are descriptive, per-group tests are one observation per tissue.\n"
+        "  4_spatial Moran's I and the segmentation describe each section; the group comparisons use\n"
+        "            one value per tissue. Sections exported with another feature list are left out."
     )
 
     if not args.no_open:

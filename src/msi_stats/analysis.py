@@ -141,6 +141,8 @@ def load_run_config(config_path: str | Path | None, base_dir: Path) -> dict:
         # Optional, only used by `lipids`: ion mode and mass tolerance of the annotation.
         "polarity": cfg.get("polarity"),
         "ppm": cfg.get("ppm"),
+        # Optional, only used by `spatial`: section -> imzML file (found automatically otherwise).
+        "imzml_files": cfg.get("imzml_files"),
     }
 
 
