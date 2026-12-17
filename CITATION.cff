@@ -18,7 +18,7 @@ authors:
 doi: 10.5281/zenodo.24786502
 repository-code: "https://github.com/alessiamontano30/msi-analysis"
 license: MIT
-version: 0.2.1
+version: 0.3.0
 date-released: 2026-12-17
 keywords:
   - mass spectrometry imaging

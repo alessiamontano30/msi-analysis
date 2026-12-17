@@ -6,6 +6,8 @@ All notable changes to `msi-stats` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 - `msi-stats lipids`: putative lipid annotation by exact mass (MS1, LIPID MAPS sum-composition
   names such as `PC 34:1`, `SM 34:1;O2`) against a library generated from chemical formulas
@@ -110,7 +112,8 @@ First release: installable `msi-stats` package with the `analyze`, `heatmap`,
 `characterizing-analytes-roc` subcommands, a Streamlit interface, a synthetic-data test
 suite, and the JOSS paper draft.
 
-[Unreleased]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/alessiamontano30/msi-analysis/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/alessiamontano30/msi-analysis/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alessiamontano30/msi-analysis/releases/tag/v0.1.0

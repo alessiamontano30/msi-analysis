@@ -185,7 +185,7 @@ def test_add_lipid_columns_matches_rounded_mz():
     table = pd.DataFrame({"mz": [round(PEAKS[0][0], 3), 1234.5], "x": [1, 2]})
     out = add_lipid_columns(table, annot)
     assert out.loc[0, "lipid"] == "PC 34:1"
-    assert out.loc[1, "lipid"] is None
+    assert pd.isna(out.loc[1, "lipid"])  # None with pandas 2, NaN with pandas 3
 
 
 def test_warnings_for_non_lipid_mass_defect():
