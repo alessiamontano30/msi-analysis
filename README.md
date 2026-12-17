@@ -106,6 +106,10 @@ suite, add the optional development extra:
 pip install -e ".[dev]"   # + pytest
 ```
 
+The released package can also be installed from PyPI without cloning the repository:
+`pip install msi-stats` (ideally inside the conda environment above). The double-click
+launchers and `environment.yml` are only in the repository.
+
 Without conda, `pip install -e .` alone will pull in the core dependencies from PyPI. Note that
 `fastcluster` may then have to be compiled (requiring a C++ compiler, which often fails on
 Windows); conda installs a precompiled version.

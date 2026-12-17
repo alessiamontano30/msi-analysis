@@ -6,7 +6,11 @@ All notable changes to `msi-stats` are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-17
+
 ### Added
+- First release on PyPI: `pip install msi-stats`, published from GitHub Actions with
+  Trusted Publishing (`.github/workflows/publish.yml`).
 - `CONTRIBUTING.md` now covers the conda development setup, what to include in a bug
   report (`run_summary.txt`, configuration, versions), changelog entries for pull requests
   and the package's statistical conventions; the README links to it.
@@ -77,6 +81,7 @@ First release: installable `msi-stats` package with the `analyze`, `heatmap`,
 `characterizing-analytes-roc` subcommands, a Streamlit interface, a synthetic-data test
 suite, and the JOSS paper draft.
 
-[Unreleased]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/alessiamontano30/msi-analysis/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/alessiamontano30/msi-analysis/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alessiamontano30/msi-analysis/releases/tag/v0.1.0
