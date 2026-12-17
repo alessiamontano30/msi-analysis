@@ -32,31 +32,43 @@ from . import (
     run_all,
 )
 
-COMMANDS = {
-    "analyze": analysis.main,
-    "heatmap": heatmap.main,
-    "heatmap-replicates": heatmap_replicates.main,
-    "heatmap-replicates-clustered": heatmap_replicates_clustered.main,
-    "tsne": tsne.main,
-    "umap": umap_embedding.main,
-    "fdr": fdr.main,
-    "fdr-pseudobulk": fdr_pseudobulk.main,
-    "region-markers": region_markers.main,
-    "characterizing-analytes": characterizing_analytes.main,
-    "characterizing-analytes-roc": characterizing_analytes_roc.main,
-    "sample-level": sample_level.main,
-    "lipids": lipids.main,
-    "spatial": spatial.main,
-    "run-all": run_all.main,
-}
+# (command, function, one-line description shown by `msi-stats --help`), in the recommended order
+_COMMANDS = [
+    ("run-all", run_all.main,
+     "Run the whole analysis on a folder of SCiLS exports (recommended)"),
+    ("analyze", analysis.main,
+     "PCA comparing the regions; groups the m/z (run it first)"),
+    ("heatmap", heatmap.main, "Heatmap of the regions on the m/z"),
+    ("heatmap-replicates", heatmap_replicates.main,
+     "m/z x pixel heatmap, one column per pixel"),
+    ("heatmap-replicates-clustered", heatmap_replicates_clustered.main,
+     "Same, with exact hierarchical clustering of the pixels"),
+    ("tsne", tsne.main, "t-SNE map of the pixels"),
+    ("umap", umap_embedding.main, "UMAP map of the pixels"),
+    ("fdr", fdr.main, "Per-m/z test between regions on pixels, with FDR (descriptive)"),
+    ("fdr-pseudobulk", fdr_pseudobulk.main,
+     "Same, on aggregated pseudo-replicates (descriptive)"),
+    ("region-markers", region_markers.main, "Most characteristic m/z of each region"),
+    ("characterizing-analytes", characterizing_analytes.main,
+     "Final selection of the characterizing m/z"),
+    ("characterizing-analytes-roc", characterizing_analytes_roc.main,
+     "ROC curves and AUC of the characterizing m/z"),
+    ("sample-level", sample_level.main,
+     "Group comparison with one value per tissue (inferential)"),
+    ("lipids", lipids.main, "Putative lipid annotation and lipid class profiles"),
+    ("spatial", spatial.main,
+     "Spatial analysis of imzML sections: ion maps, Moran's I, segmentation"),
+]
+COMMANDS = {name: func for name, func, _ in _COMMANDS}
 
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help") or sys.argv[1] not in COMMANDS:
         print("Usage: msi-stats <command> [options]\n")
         print("Commands:")
-        for name in COMMANDS:
-            print(f"  {name}")
+        width = max(len(name) for name, _, _ in _COMMANDS)
+        for name, _, description in _COMMANDS:
+            print(f"  {name:<{width}}  {description}")
         print("\nRun 'msi-stats <command> --help' for a command's own options.")
         sys.exit(0 if len(sys.argv) >= 2 and sys.argv[1] in ("-h", "--help") else 1)
 

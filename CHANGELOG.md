@@ -31,6 +31,10 @@ All notable changes to `msi-stats` are documented here. The format follows
   with another feature list than the average file are left out with a warning. `run-all` runs
   it as part 4 (`4_spatial/`) when the data folder contains imzML files.
 
+### Changed
+- `msi-stats --help` lists every command with a one-line description, in the recommended
+  order.
+
 ## [0.2.1] - 2026-12-17
 
 ### Added

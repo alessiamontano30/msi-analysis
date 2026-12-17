@@ -51,3 +51,16 @@ def test_heatmap_finds_pca_tables_without_explicit_paths(tmp_path, synthetic_dat
 
     assert (outdir / "figures" / "heatmap_all_mz.svg").exists()
     assert not (elsewhere / "custom_out").exists()
+
+
+def test_top_level_help_describes_every_command():
+    from msi_stats.cli import COMMANDS
+
+    result = subprocess.run([sys.executable, "-m", "msi_stats.cli", "--help"],
+                            capture_output=True, text=True)
+    assert result.returncode == 0
+    lines = {line.split()[0]: line for line in result.stdout.splitlines()
+             if line.startswith("  ") and line.split()}
+    for name in COMMANDS:
+        assert name in lines, name
+        assert len(lines[name].split()) > 1, f"{name} has no description"
