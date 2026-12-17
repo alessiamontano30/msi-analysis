@@ -168,3 +168,32 @@ def test_preprocess_handles_constant_column_without_dividing_by_zero():
     assert std_log2["1.0"] == 1.0
     assert np.all(np.isfinite(x_scaled[:, 0]))  # no inf/nan for the constant column
     np.testing.assert_allclose(x_scaled[:, 0], 0.0)  # constant column ends up exactly zero
+
+
+def test_avg_columns_match_whole_region_names():
+    from msi_stats.region_markers import map_avg_cols_to_labels
+
+    files = {"IR_11": "IR_11-Total Ion Count.csv", "IR_1": "IR_1-Total Ion Count.csv",
+             "IRP_1": "IRP_1-Total Ion Count.csv"}
+    assert map_avg_cols_to_labels(["avg_IR_1", "avg_IR_11", "avg_IRP_1"], files) == {
+        "avg_IR_1": "IR_1", "avg_IR_11": "IR_11", "avg_IRP_1": "IRP_1"}
+    seg = {"reg seg 28711 tes tot": "reg seg 28711 tes tot-Total Ion Count.csv"}
+    assert map_avg_cols_to_labels(["avg_28711"], seg) == {"avg_28711": "reg seg 28711 tes tot"}
+
+
+def test_avg_columns_matching_no_region_file_stop_with_a_clear_message():
+    import pytest
+    from msi_stats.region_markers import map_avg_cols_to_labels
+
+    with pytest.raises(SystemExit, match="same SCiLS export"):
+        map_avg_cols_to_labels(["avg_A", "avg_B"], {"IR_6": "IR_6-Total Ion Count.csv"})
+
+
+def test_numeric_region_names_survive_the_intermediate_tables(tmp_path):
+    from msi_stats.analysis import read_labelled_table
+
+    path = tmp_path / "t.csv"
+    path.write_text("mz,region,log2fc\n100.1,101,0.5\n100.1,NA,\n", encoding="utf-8")
+    df = read_labelled_table(path, ["region"])
+    assert df["region"].tolist() == ["101", "NA"]
+    assert df["log2fc"].isna().tolist() == [False, True]

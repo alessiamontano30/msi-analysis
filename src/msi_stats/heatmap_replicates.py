@@ -50,6 +50,7 @@ from sklearn.cluster import MiniBatchKMeans
 from scipy.cluster.hierarchy import linkage, leaves_list
 
 from .analysis import (
+    read_labelled_table,
     region_palette,
     build_pixel_dataset,
     preprocess,
@@ -64,7 +65,7 @@ SURFACE = "#fcfcfb"
 
 
 def order_by_pc1(scaled_df: pd.DataFrame, pca_scores_path: Path, region_order: list[str]) -> np.ndarray:
-    scores = pd.read_csv(pca_scores_path, usecols=["PC1", "Region", "Spot"])
+    scores = read_labelled_table(pca_scores_path, ["Region"], usecols=["PC1", "Region", "Spot"])
     merged = scaled_df[["Region", "Spot"]].merge(
         scores, on=["Region", "Spot"], how="left", suffixes=("", "_score")
     )

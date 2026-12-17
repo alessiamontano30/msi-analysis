@@ -32,10 +32,22 @@ All notable changes to `msi-stats` are documented here. The format follows
   section and between groups), lipid class maps, export to MetaboAnalyst. Sections exported
   with another feature list than the average file are left out with a warning. `run-all` runs
   it as part 4 (`4_spatial/`) when the data folder contains imzML files.
+- `msi-stats run-all --only stats|lipids|spatial` runs only some of the analyses (one or
+  more), and `--ppm` sets the mass tolerance of the lipid annotation (default 20 ppm).
 
 ### Changed
 - `msi-stats --help` lists every command with a one-line description, in the recommended
   order.
+
+### Fixed
+- The region names of the average file are matched to the region files as whole names:
+  `IR_1` no longer matches `IR_11-Total Ion Count.csv`, which could silently swap regions in
+  `region-markers` and `characterizing-analytes`. If no region name matches (e.g. an average
+  file from another export), `region-markers` stops with a message saying so, instead of
+  `characterizing-analytes` failing with "attempt to get argmax of an empty sequence".
+- Region names made only of digits (e.g. `101`) or equal to `NA` are kept as text when a
+  step reads the tables of an earlier one (`heatmap-replicates`, `characterizing-analytes`,
+  `characterizing-analytes-roc` failed with such names).
 
 ## [0.2.1] - 2026-12-17
 

@@ -12,6 +12,10 @@ don't want to deal with the individual steps:
      sub-folder) contains imzML files exported from SCiLS, one per tissue section: Moran's I,
      ion maps of the characterizing analytes of part 2, segmentation, lipid class maps.
 
+`--only` runs just some of the three analyses: `stats` (parts 1 and 2), `lipids` (part 3),
+`spatial` (part 4); without it, all of them run. `--ppm` sets the mass tolerance of the lipid
+annotation (default 20 ppm, or "ppm" in msi_config.json), also used for the lipid class maps.
+
 The data folder must contain the region CSVs exported from SCiLS (one per region/tissue) and
 the average file. If it also contains an msi_config.json, that is used; otherwise the files
 are recognized automatically and the configuration is written into the results folder (to
@@ -28,6 +32,10 @@ Usage:
     msi-stats run-all DATA_DIR --skip-pixel   # only the per-sample analysis
     msi-stats run-all DATA_DIR --skip-tsne --skip-umap
     msi-stats run-all DATA_DIR --skip-lipids --skip-spatial
+    msi-stats run-all DATA_DIR --only stats        # only the statistics (parts 1 and 2)
+    msi-stats run-all DATA_DIR --only lipids --ppm 10
+    msi-stats run-all DATA_DIR --only spatial
+    msi-stats run-all DATA_DIR --only lipids spatial
 """
 
 from __future__ import annotations
@@ -42,6 +50,9 @@ import time
 from pathlib import Path
 
 from .analysis import detect_config
+
+# analyses that --only can choose, in the order they run
+ANALYSES = ("stats", "lipids", "spatial")
 
 PIXEL_STEPS: list[tuple[str, list[str], list[str]]] = [
     # (command, extra args, required earlier commands)
@@ -139,8 +150,21 @@ def main():
     parser.add_argument("--skip-umap", action="store_true", help="Skip UMAP")
     parser.add_argument("--skip-lipids", action="store_true", help="Skip the lipid annotation and profiles")
     parser.add_argument("--skip-spatial", action="store_true", help="Skip the spatial analysis of the imzML files")
+    parser.add_argument("--only", nargs="+", choices=list(ANALYSES), default=None, metavar="ANALYSIS",
+                        help="Run only these analyses: stats (per pixel + per sample), lipids, spatial "
+                             "(one or more; default: all)")
+    parser.add_argument("--ppm", type=float, default=None,
+                        help="Mass tolerance of the lipid annotation in ppm (default 20, or 'ppm' in msi_config.json)")
     parser.add_argument("--no-open", action="store_true", help="Don't open the results folder at the end")
     args = parser.parse_args()
+    if args.ppm is not None and args.ppm <= 0:
+        parser.error("--ppm must be a positive number")
+    if args.only:
+        chosen = set(args.only)
+        args.skip_pixel = args.skip_pixel or "stats" not in chosen
+        args.skip_samples = args.skip_samples or "stats" not in chosen
+        args.skip_lipids = args.skip_lipids or "lipids" not in chosen
+        args.skip_spatial = args.skip_spatial or "spatial" not in chosen
 
     data_dir = Path(args.data_dir) if args.data_dir else ask_for_folder()
     if data_dir is None:
@@ -176,6 +200,11 @@ def main():
     log(f"Results folder: {results}")
     log(f"Regions ({len(cfg['region_files'])}): " + ", ".join(cfg["region_files"]))
     log(f"Average file:   {cfg['average_file']}")
+    if args.only:
+        log("Analyses:       " + ", ".join(a for a in ANALYSES if a in args.only) + " (--only)")
+    ppm_args = ["--ppm", f"{args.ppm:g}"] if args.ppm is not None else []
+    if args.ppm is not None and not (args.skip_lipids and args.skip_spatial):
+        log(f"Lipid annotation tolerance: {args.ppm:g} ppm (--ppm)")
 
     plan: list[tuple[str, str, list[str], list[str]]] = []  # (part, command, args, requires)
     if not args.skip_pixel:
@@ -196,7 +225,7 @@ def main():
             lipid_args += ["--annotate-table", str(results / "1_pixel" / "tables" / "characterizing_analytes_stepwise.csv")]
         if not args.skip_samples:
             lipid_args += ["--annotate-table", str(results / "2_samples" / "tables" / "characterizing_analytes_stepwise.csv")]
-        plan.append(("3 lipids", "lipids", lipid_args, []))
+        plan.append(("3 lipids", "lipids", lipid_args + ppm_args, []))
 
     if not args.skip_spatial:
         imzml = [p for p in data_dir.rglob("*") if p.suffix.lower() == ".imzml"]
@@ -206,7 +235,10 @@ def main():
                             "--outdir", str(results / "4_spatial"), "--lipid-classes"]
             if not args.skip_samples:
                 spatial_args += ["--mz-table", str(results / "2_samples" / "tables" / "characterizing_analytes_stepwise.csv")]
-            plan.append(("4 spatial", "spatial", spatial_args, []))
+            plan.append(("4 spatial", "spatial", spatial_args + ppm_args, []))
+        elif args.only and "spatial" in args.only:
+            raise SystemExit(f"--only spatial: no imzML files found in {data_dir} or its sub-folders. Export "
+                             "one imzML per tissue section from SCiLS, with the same feature list as the average file.")
 
     status: dict[str, str] = {}
     timings: dict[str, float] = {}

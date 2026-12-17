@@ -26,6 +26,7 @@ Requires: pandas, numpy, matplotlib.
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 import numpy as np
@@ -44,19 +45,49 @@ INK = "#0b0b0b"
 MUTED = "#898781"
 
 
+def _token_in_name(token: str, name: str) -> bool:
+    """True if token appears in name as a whole name: 'IR_1' is in 'IR_1-Total Ion Count.csv'
+    and in 'sample_IR_1-...', '28711' in 'reg seg 28711 tes tot-...', but 'IR_1' is NOT in 'IR_11-...'
+    nor in 'IRP_1-...' (the name must not continue with, or follow, a letter or a digit)."""
+    pattern = r"(?<![A-Za-z0-9])" + re.escape(token.strip()) + r"(?![A-Za-z0-9])"
+    return re.search(pattern, name, flags=re.IGNORECASE) is not None
+
+
 def map_avg_cols_to_labels(avg_cols: list[str], region_files: dict[str, str]) -> dict[str, str]:
-    """The avg_<token> columns from the average file are derived from the SCiLS file name
-    (e.g. 'avg_IR_6' from 'IR_6-Total Ion Count.csv'); this reconstructs the mapping to the
-    region labels of the configuration by looking for the token inside the file name."""
-    mapping = {}
+    """The avg_<token> columns from the average file are derived from the SCiLS region names
+    (e.g. 'avg_IR_6' from '... - IR_6 - Total Ion Count'); this maps them to the region labels
+    of the configuration: a label equal to the token first (case ignored), then a region file
+    whose name contains the token as a whole name. Each label is used once; a column that
+    matches no label, or several, keeps its token as name and is reported."""
+    mapping, used, problems = {}, set(), []
     for col in avg_cols:
-        token = col.replace("avg_", "")
-        for label, fname in region_files.items():
-            if token in fname:
-                mapping[col] = label
-                break
+        token = col.replace("avg_", "", 1).strip()
+        exact = [lab for lab in region_files if lab.strip().lower() == token.lower() and lab not in used]
+        in_name = [lab for lab, fname in region_files.items()
+                   if lab not in used and _token_in_name(token, fname)]
+        candidates = exact or in_name
+        if len(candidates) == 1:
+            mapping[col] = candidates[0]
+            used.add(candidates[0])
         else:
             mapping[col] = token
+            problems.append(f"'{token}' " + ("matches no region file" if not candidates
+                                             else "matches several: " + ", ".join(candidates)))
+    if problems:
+        unmatched = [lab for lab in region_files if lab not in used]
+        print("   WARNING: some region names of the average file could not be matched to the region "
+              "files:\n     " + "\n     ".join(problems)
+              + ("\n   Regions of the configuration left without an average column: " + ", ".join(unmatched)
+                 if unmatched else ""))
+    if region_files and not used:
+        raise SystemExit(
+            "None of the region names in the average file ("
+            + ", ".join(c.replace("avg_", "", 1) for c in avg_cols)
+            + ") matches the region files (" + ", ".join(region_files.values()) + "). The average "
+            "file must come from the same SCiLS export as the region files, with the same region "
+            "names; otherwise set the region labels in msi_config.json to the names used in the "
+            "average file."
+        )
     return mapping
 
 

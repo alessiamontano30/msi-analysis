@@ -80,6 +80,14 @@ def _header_lines(path: Path, n: int = 40) -> list[str]:
     return lines
 
 
+def read_labelled_table(path: str | Path, label_cols: list[str], **kwargs) -> pd.DataFrame:
+    """Reads a CSV written by an earlier step, keeping the region/group label columns as text:
+    a region named "101" must not come back as the number 101, nor one named "NA" as a missing
+    value, or it no longer matches the region names of the configuration."""
+    return pd.read_csv(path, dtype={c: str for c in label_cols}, keep_default_na=False,
+                       na_values=[""], **kwargs)
+
+
 def detect_config(data_dir: Path) -> dict:
     """Recognizes the average file (header with 'Average intensity') and the region files
     (every other SCiLS CSV with an 'm/z' header row)."""

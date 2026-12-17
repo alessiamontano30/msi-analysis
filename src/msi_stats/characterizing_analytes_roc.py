@@ -42,6 +42,7 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve, roc_auc_score
 
 from .analysis import (
+    read_labelled_table,
     region_palette,
     build_pixel_dataset,
     preprocess,
@@ -153,7 +154,7 @@ def main():
         args.analytes_table, "characterizing_analytes_stepwise.csv", base_dir, outdir
     )
     print(f"1) Reading {analytes_path.name} (already-selected characterizing analytes)...")
-    selected_df = pd.read_csv(analytes_path)
+    selected_df = read_labelled_table(analytes_path, ["best_region"])
     print(f"   {len(selected_df)} analytes read")
     if selected_df.empty:
         print("\nNo characterizing analytes were selected, so there is nothing to compute ROC curves on.\n"

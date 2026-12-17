@@ -175,3 +175,34 @@ def test_run_all_skips_only_dependent_steps(synthetic_dataset, tmp_path):
     assert result.returncode == 1
     assert "heatmap" in summary and "SKIPPED" in summary
     assert "region-markers" in summary  # independent step still attempted
+
+
+def test_run_all_only_lipids_with_custom_ppm(synthetic_dataset, tmp_path):
+    data = tmp_path / "data"
+    shutil.copytree(synthetic_dataset["base_dir"], data,
+                    ignore=shutil.ignore_patterns("msi_config.json", "custom_out"))
+    results = tmp_path / "results"
+    result = run("run-all", [str(data), "--only", "lipids", "--ppm", "7",
+                             "--results-dir", str(results), "--no-open"])
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-3000:]
+    summary = (results / "run_summary.txt").read_text(encoding="utf-8")
+    assert "7 ppm" in summary
+    assert (results / "3_lipids" / "tables" / "lipid_annotation.csv").exists()
+    assert not (results / "1_pixel").exists() and not (results / "2_samples").exists()
+    assert "--ppm 7" in (results / "logs" / "lipids.log").read_text(encoding="utf-8") or \
+        "7 ppm" in (results / "logs" / "lipids.log").read_text(encoding="utf-8")
+
+
+def test_run_all_only_spatial_without_imzml_says_so(synthetic_dataset, tmp_path):
+    data = tmp_path / "data"
+    shutil.copytree(synthetic_dataset["base_dir"], data,
+                    ignore=shutil.ignore_patterns("msi_config.json", "custom_out"))
+    result = run("run-all", [str(data), "--only", "spatial", "--results-dir", str(tmp_path / "r"), "--no-open"])
+    assert result.returncode != 0
+    assert "no imzML files" in result.stdout + result.stderr
+
+
+def test_run_all_rejects_unknown_analysis(synthetic_dataset, tmp_path):
+    result = run("run-all", [str(synthetic_dataset["base_dir"]), "--only", "annotation", "--no-open"])
+    assert result.returncode != 0
+    assert "invalid choice" in result.stderr

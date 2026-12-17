@@ -65,8 +65,9 @@ Starting from SCiLS-exported CSV files (one file per region/cluster with the int
 ## Requirements
 
 - [conda](https://docs.conda.io/): [Miniforge](https://github.com/conda-forge/miniforge)
-  recommended (Miniconda or Anaconda also work). The double-click installers install it for you
-  on macOS/Linux and explain how on Windows.
+  recommended (Miniconda or Anaconda also work). The macOS/Linux double-click installer installs
+  it for you; on Windows install Miniforge first (https://conda-forge.org/download/), then run
+  `windows/INSTALL.bat`.
 - RAM: 16 GB for a typical dataset (~10 tissues, ~300,000 pixels); 32 GB recommended for ~30
   tissues (~1 million pixels).
 - Your own SCiLS export files (not included in this repository — see "Preparing your data"
@@ -90,8 +91,14 @@ A window asks for the data folder; nothing else needs to be set.
 **From a terminal** (after the installation below):
 
 ```bash
-msi-stats run-all "path/to/data folder"
+msi-stats run-all "path/to/data folder"                  # everything
+msi-stats run-all "path/to/data folder" --only stats     # only the statistics (per pixel + per sample)
+msi-stats run-all "path/to/data folder" --only lipids    # only the lipid annotation
+msi-stats run-all "path/to/data folder" --only spatial   # only the spatial analysis (needs imzML files)
+msi-stats run-all "path/to/data folder" --only lipids --ppm 10   # another mass tolerance
 ```
+
+`--only` takes one or more of `stats`, `lipids`, `spatial` (put the data folder first).
 
 The files are recognized automatically (the configuration used is saved as
 `msi_config_used.json` in the results folder), or put an `msi_config.json` in the folder. It
@@ -103,8 +110,8 @@ groups for the sample-level part are taken from the region names (`IR_6` → `IR
 optional `"groups"` mapping in the config. `--skip-tsne` / `--skip-umap` skip the two slowest
 steps. A third part annotates the lipids (`3_lipids/`): set the ion mode with `"polarity":
 "positive"` or `"negative"` in `msi_config.json` (positive is assumed otherwise) and, if
-needed, the mass tolerance with `"ppm"` (default 20, suited to MALDI-TOF; lower it on
-high-resolution instruments); `--skip-lipids` skips it. If the data folder, or a sub-folder,
+needed, the mass tolerance with `--ppm` or `"ppm"` in the config (default 20, suited to
+MALDI-TOF; lower it on high-resolution instruments); `--skip-lipids` skips it. If the data folder, or a sub-folder,
 also contains imzML files (one per tissue section, exported from SCiLS with the same feature
 list as the average file), a fourth part analyses them spatially (`4_spatial/`);
 `--skip-spatial` skips it.

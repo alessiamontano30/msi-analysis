@@ -62,7 +62,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.cm import ScalarMappable
 
-from .analysis import load_run_config, resolve_input_table
+from .analysis import load_run_config, read_labelled_table, resolve_input_table
 
 INK = "#0b0b0b"
 MUTED = "#898781"
@@ -73,6 +73,12 @@ def build_merged_table(fdr_df: pd.DataFrame, markers_df: pd.DataFrame, region_or
     merged = fdr_df[["mz", "q_value", "effect_size"]].merge(pivot, on="mz", how="inner")
 
     region_cols = [r for r in region_order if r in merged.columns]
+    if not region_cols:
+        raise SystemExit(
+            "None of the configured regions (" + ", ".join(region_order) + ") appears in the "
+            "region-markers table (regions found: " + ", ".join(map(str, pivot.columns[1:])) + "). "
+            "Rerun region-markers with the same configuration."
+        )
     merged["max_abs_log2fc"] = merged[region_cols].abs().max(axis=1)
     merged["best_region"] = merged[region_cols].idxmax(axis=1)
     merged["best_region_log2fc"] = merged[region_cols].max(axis=1)
@@ -335,7 +341,7 @@ def main():
     print(f"1) Reading {fdr_path.name} (statistical test + FDR on the pseudo-replicates)...")
     fdr_df = pd.read_csv(fdr_path)
     print(f"   Reading {markers_path.name} (log2FC per region vs the others)...")
-    markers_df = pd.read_csv(markers_path)
+    markers_df = read_labelled_table(markers_path, ["region"])
 
     merged = build_merged_table(fdr_df, markers_df, region_order)
 
