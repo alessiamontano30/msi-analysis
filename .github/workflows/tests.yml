@@ -24,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # a fixed macOS version: jobs on macos-latest stayed queued without a runner (Dec 2026)
+        os: [ubuntu-latest, macos-15, windows-latest]
     defaults:
       run:
         shell: bash -el {0}
